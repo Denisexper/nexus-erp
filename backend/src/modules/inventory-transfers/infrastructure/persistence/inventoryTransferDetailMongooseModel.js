@@ -26,14 +26,26 @@ const inventoryTransferDetailSchema = new Schema({
         ref: 'Location',
         required: [true, 'La ubicación de destino es obligatoria'],
     },
-    quantityDispatched: {
+    quantityRequested: {
         type: Number,
-        required: [true, 'La cantidad despachada es obligatoria'],
+        required: [true, 'La cantidad solicitada es obligatoria'],
         min: [0.01, 'La cantidad debe ser mayor que cero'],
     },
-    quantityReceived: {
+    // Se decide al despachar (puede ser menor a quantityRequested si no
+    // había suficiente stock en ese momento); null mientras el traslado
+    // está en DRAFT/AUTHORIZED.
+    quantityDispatched: {
         type: Number,
         default: null,
+        min: 0,
+    },
+    // Acumulado recibido hasta ahora — puede llegar en varias llamadas
+    // parciales (RN-INV-008). Sin `default`: el repositorio lo incrementa
+    // con $inc, que en Mongo solo inicializa bien un campo AUSENTE (un
+    // `null` explícito revienta $inc con un error de tipo no numérico —
+    // mismo problema de fondo que el índice sparse de la Fase 2).
+    quantityReceived: {
+        type: Number,
     },
     unitCost: {
         type: Number,

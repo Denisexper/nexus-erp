@@ -5,6 +5,11 @@ import { warehousesApi } from "../../services/warehouses.api";
 import { locationsApi } from "../../services/locations.api";
 import { showToast } from "../../utils/toast";
 
+// Nota ERS v1.1 — Fase 3: el vehículo y el conductor ya no se eligen al
+// crear el traslado (eso quedó para el momento de despachar, ver
+// TransferDispatchModal.jsx). Crear solo planifica: almacenes + líneas con
+// la cantidad SOLICITADA; la cantidad despachada se decide después.
+
 // Una línea de traslado en su propio componente: así cada una trae, con su
 // propio createResource, las ubicaciones donde SU lote realmente tiene
 // existencias (GET /lots/:id/locations) en vez de listar todas las
@@ -82,15 +87,15 @@ function TransferLineFields(props) {
           </select>
         </div>
         <div>
-          <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Cantidad *</label>
+          <label class="block text-xs text-gray-500 dark:text-gray-400 mb-1">Cantidad solicitada *</label>
           <input
             type="number"
             min="0.01"
             step="0.01"
             required
             class="input-field w-full text-sm"
-            value={props.line.quantityDispatched}
-            onInput={(e) => props.updateLine(props.index(), "quantityDispatched", e.target.value)}
+            value={props.line.quantityRequested}
+            onInput={(e) => props.updateLine(props.index(), "quantityRequested", e.target.value)}
           />
         </div>
       </div>
@@ -107,22 +112,19 @@ function TransferLineFields(props) {
   );
 }
 
-// Crear un traslado solo planifica (ERS 6.9.19): todavía no mueve stock,
-// eso pasa al despachar. La ubicación vehículo se exige siempre en esta
-// fase (sin atajo de traslado directo dentro del mismo almacén).
+// Crear un traslado solo planifica (ERS v1.1 6.9.19): todavía no mueve
+// stock, eso pasa al despachar.
 function TransferFormModal(props) {
   const [sourceWarehouse, setSourceWarehouse] = createSignal("");
   const [destinationWarehouse, setDestinationWarehouse] = createSignal("");
-  const [vehicleLocation, setVehicleLocation] = createSignal("");
   const [transferDate, setTransferDate] = createSignal("");
   const [notes, setNotes] = createSignal("");
-  const [lines, setLines] = createSignal([{ inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityDispatched: "" }]);
+  const [lines, setLines] = createSignal([{ inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" }]);
 
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
 
   const [warehouses] = createResource(() => warehousesApi.getAll({ isActive: true, limit: 1000 }));
-  const [vehicleLocations] = createResource(() => locationsApi.getAll({ type: "vehicle", isActive: true, limit: 1000 }));
   const [destinationLocations] = createResource(destinationWarehouse, (w) =>
     w ? locationsApi.getAll({ warehouse: w, type: "storage", isActive: true, limit: 1000 }) : null,
   );
@@ -131,7 +133,7 @@ function TransferFormModal(props) {
   const placeableLots = () => (lots()?.data || []).filter((l) => ["placed", "partially_placed"].includes(l.status));
 
   const addLine = () => {
-    setLines((prev) => [...prev, { inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityDispatched: "" }]);
+    setLines((prev) => [...prev, { inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" }]);
   };
 
   const removeLine = (index) => {
@@ -151,14 +153,13 @@ function TransferFormModal(props) {
       await inventoryTransfersApi.create({
         sourceWarehouse: sourceWarehouse(),
         destinationWarehouse: destinationWarehouse(),
-        vehicleLocation: vehicleLocation(),
         transferDate: transferDate() || undefined,
         notes: notes(),
         lines: lines().map((l) => ({
           inventoryLot: l.inventoryLot,
           sourceLocation: l.sourceLocation,
           destinationLocation: l.destinationLocation,
-          quantityDispatched: Number(l.quantityDispatched),
+          quantityRequested: Number(l.quantityRequested),
         })),
       });
       showToast.success("Traslado creado exitosamente");
@@ -212,25 +213,6 @@ function TransferFormModal(props) {
                 <option value="">Selecciona...</option>
                 <For each={warehouses()?.data}>{(w) => <option value={w._id}>{w.name}</option>}</For>
               </select>
-            </div>
-            <div>
-              <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                Vehículo (ubicación de tránsito) *
-              </label>
-              <select
-                class="input-field w-full"
-                required
-                value={vehicleLocation()}
-                onChange={(e) => setVehicleLocation(e.target.value)}
-              >
-                <option value="">Selecciona...</option>
-                <For each={vehicleLocations()?.data}>{(l) => <option value={l._id}>{l.code}</option>}</For>
-              </select>
-              <Show when={vehicleLocations() && vehicleLocations().data.length === 0}>
-                <p class="text-xs text-amber-600 dark:text-amber-400 mt-1">
-                  No hay ubicaciones tipo vehículo creadas. Crea una desde Almacenes → Ubicaciones (tipo "Vehículo").
-                </p>
-              </Show>
             </div>
             <div>
               <label class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">

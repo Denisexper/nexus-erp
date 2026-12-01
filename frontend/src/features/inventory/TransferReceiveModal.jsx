@@ -2,19 +2,23 @@ import { createSignal, createEffect, Show, For } from "solid-js";
 import { inventoryTransfersApi } from "../../services/inventoryTransfers.api";
 import { showToast } from "../../utils/toast";
 
-// Recibir (ERS 6.9.19): por defecto llega lo mismo que se despachó; si se
-// reduce alguna cantidad, el movimiento que escribe el backend ya solo
-// refleja lo que de verdad llegó — no hace falta ningún ajuste aparte
-// (ver receiveTransfer.js).
+// Recibir (ERS v1.1 6.9.19, RN-INV-008): por defecto llega todo lo que
+// sigue pendiente en el vehículo (quantityDispatched - quantityReceived);
+// si se reduce alguna cantidad, el resto queda realmente como saldo en el
+// vehículo y se puede volver a recibir después (PARTIALLY_RECEIVED) — a
+// diferencia de v1.0, aquí sí hay que llamar a recibir otra vez para
+// cerrar el traslado.
 function TransferReceiveModal(props) {
   const [quantities, setQuantities] = createSignal({});
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
 
+  const pending = (detail) => Math.max(0, (detail.quantityDispatched || 0) - (detail.quantityReceived || 0));
+
   createEffect(() => {
     const initial = {};
     for (const detail of props.transfer?.details || []) {
-      initial[detail.id] = detail.quantityDispatched;
+      initial[detail.id] = pending(detail);
     }
     setQuantities(initial);
   });
@@ -55,7 +59,7 @@ function TransferReceiveModal(props) {
 
         <form onSubmit={handleSubmit} class="p-6 space-y-4 overflow-y-auto">
           <p class="text-sm text-gray-500 dark:text-gray-400">
-            Confirma la cantidad realmente recibida de cada producto. Si llega menos de lo despachado, el sistema registra automáticamente el faltante como ajuste.
+            Confirma la cantidad que llega ahora de cada producto. Si queda algo pendiente, el traslado se marca como "Recibido parcial" y lo pendiente sigue en el vehículo hasta que vuelvas a recibir.
           </p>
 
           <div class="space-y-2">
@@ -65,13 +69,13 @@ function TransferReceiveModal(props) {
                   <div>
                     <p class="text-sm font-medium text-gray-900 dark:text-white">{detail.product?.name}</p>
                     <p class="text-xs text-gray-500 dark:text-gray-400">
-                      Despachado: {detail.quantityDispatched} · {detail.sourceLocation?.code} → {detail.destinationLocation?.code}
+                      Pendiente en vehículo: {pending(detail)} de {detail.quantityDispatched} despachado · {detail.sourceLocation?.code} → {detail.destinationLocation?.code}
                     </p>
                   </div>
                   <input
                     type="number"
                     min="0"
-                    max={detail.quantityDispatched}
+                    max={pending(detail)}
                     step="0.01"
                     required
                     class="input-field w-28 text-sm"

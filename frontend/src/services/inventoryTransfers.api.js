@@ -17,8 +17,22 @@ export const inventoryTransfersApi = {
     });
   },
 
-  dispatch(id) {
-    return http.request(`/inventory-transfers/${id}/dispatch`, { method: "PATCH" });
+  authorize(id) {
+    return http.request(`/inventory-transfers/${id}/authorize`, { method: "PATCH" });
+  },
+
+  dispatch(id, data) {
+    return http.request(`/inventory-transfers/${id}/dispatch`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
+  },
+
+  cancel(id, data) {
+    return http.request(`/inventory-transfers/${id}/cancel`, {
+      method: "PATCH",
+      body: JSON.stringify(data),
+    });
   },
 
   receive(id, data) {

@@ -22,15 +22,27 @@ const inventoryTransferSchema = new Schema({
         ref: 'Warehouse',
         required: [true, 'El almacén de destino es obligatorio'],
     },
-    vehicleLocation: {
+    // ERS v1.1: se asignan al despachar (dispatchTransfer), no al crear —
+    // por eso no son `required` a nivel de schema. driverEmployee no tiene
+    // por qué ser el empleado responsable del vehículo (Vehicle.employee);
+    // puede conducirlo cualquier otro empleado para ESTE traslado.
+    vehicle: {
         type: Schema.Types.ObjectId,
-        ref: 'Location',
-        required: [true, 'La ubicación tipo vehículo es obligatoria'],
+        ref: 'Vehicle',
+        default: null,
+    },
+    driverEmployee: {
+        type: Schema.Types.ObjectId,
+        ref: 'Employee',
+        default: null,
     },
     transferDate: {
         type: Date,
         required: true,
         default: Date.now,
+    },
+    authorizedAt: {
+        type: Date,
     },
     dispatchedAt: {
         type: Date,
@@ -38,10 +50,15 @@ const inventoryTransferSchema = new Schema({
     receivedAt: {
         type: Date,
     },
+    // Fijado solo al resolver una discrepancia con 'write_off' — ver nota
+    // en el dominio (InventoryTransfer.js).
+    discrepancyResolvedAt: {
+        type: Date,
+    },
     status: {
         type: String,
         enum: INVENTORY_TRANSFER_STATUSES,
-        default: 'preparing',
+        default: 'draft',
     },
     user: {
         type: Schema.Types.ObjectId,
