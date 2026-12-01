@@ -6,9 +6,11 @@ const inventoryLocationDetailSchema = new Schema({
         ref: 'InventoryLot',
         required: [true, 'El lote es obligatorio'],
     },
-    location: {
+    // ERS v1.1 6.9: antes apuntaba directo a Location; ahora a InventoryLocation,
+    // que envuelve un Location (storage) o un VehicleLocation (vehículo).
+    inventoryLocation: {
         type: Schema.Types.ObjectId,
-        ref: 'Location',
+        ref: 'InventoryLocation',
         required: [true, 'La ubicación es obligatoria'],
     },
     quantity: {
@@ -21,7 +23,7 @@ const inventoryLocationDetailSchema = new Schema({
 });
 
 // Un único saldo por (lote, ubicación) — ERS 6.9.6.
-inventoryLocationDetailSchema.index({ inventoryLot: 1, location: 1 }, { unique: true });
-inventoryLocationDetailSchema.index({ location: 1 });
+inventoryLocationDetailSchema.index({ inventoryLot: 1, inventoryLocation: 1 }, { unique: true });
+inventoryLocationDetailSchema.index({ inventoryLocation: 1 });
 
 export const InventoryLocationDetailModel = model('InventoryLocationDetail', inventoryLocationDetailSchema);

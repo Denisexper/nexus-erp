@@ -7,6 +7,7 @@ import { InventoryLotModel } from './inventoryLotMongooseModel.js';
 import { InventoryLocationDetailModel } from './inventoryLocationDetailMongooseModel.js';
 import { InventoryMovementModel } from './inventoryMovementMongooseModel.js';
 import { InventoryCostAverageModel } from './inventoryCostAverageMongooseModel.js';
+import { InventoryLocationModel } from '#modules/locations/infrastructure/persistence/inventoryLocationMongooseModel.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -16,6 +17,27 @@ const assertValidId = (id) => {
     }
 };
 
+// ERS v1.1 6.9: inventory_location_details e inventory_movements referencian
+// InventoryLocation (no Location directamente), que envuelve un Location
+// (storage) o un VehicleLocation (vehículo, desde la Fase 3). Hoy todo
+// movimiento que llega hasta este repositorio trae un Location id "plano"
+// (los casos de uso de compras/ajustes/traslados no cambiaron) — estos dos
+// helpers resuelven, de forma transparente, el InventoryLocation que lo
+// envuelve, creándolo la primera vez que esa ubicación recibe stock.
+async function resolveInventoryLocationIdForWrite(locationId, session) {
+    const doc = await InventoryLocationModel.findOneAndUpdate(
+        { location: locationId },
+        { $setOnInsert: { locationType: 'storage', location: locationId } },
+        { upsert: true, new: true, session },
+    );
+    return doc._id;
+}
+
+async function resolveInventoryLocationIdForRead(locationId) {
+    const doc = await InventoryLocationModel.findOne({ location: locationId }).select('_id');
+    return doc?._id ?? null;
+}
+
 const LOT_POPULATE = [
     { path: 'product', select: 'name internalCode sku' },
 ];
@@ -24,7 +46,7 @@ const MOVEMENT_POPULATE = [
     { path: 'product', select: 'name internalCode sku' },
     { path: 'inventoryLot', select: 'lotCode' },
     { path: 'warehouse', select: 'name' },
-    { path: 'location', select: 'code' },
+    { path: 'inventoryLocation', populate: { path: 'location', select: 'code' } },
     { path: 'user', select: 'name email' },
 ];
 
@@ -35,7 +57,7 @@ const toMovementDomain = (doc) =>
               product: doc.product,
               inventoryLot: doc.inventoryLot,
               warehouse: doc.warehouse,
-              location: doc.location,
+              location: doc.inventoryLocation?.location ?? null,
               movementType: doc.movementType,
               movementDate: doc.movementDate,
               quantityIn: doc.quantityIn,
@@ -146,6 +168,7 @@ export class MongoInventoryRepository extends InventoryRepository {
             await session.withTransaction(async () => {
                 const unitCost = lot.unitCost;
                 const totalCost = round2(unitCost * quantity);
+                const inventoryLocation = await resolveInventoryLocationIdForWrite(location, session);
 
                 await InventoryMovementModel.create(
                     [
@@ -153,7 +176,7 @@ export class MongoInventoryRepository extends InventoryRepository {
                             product: lot.product?._id || lot.product,
                             inventoryLot: lot.id,
                             warehouse,
-                            location,
+                            inventoryLocation,
                             movementType: 'entry',
                             movementDate: new Date(),
                             quantityIn: quantity,
@@ -169,7 +192,7 @@ export class MongoInventoryRepository extends InventoryRepository {
                 );
 
                 await InventoryLocationDetailModel.findOneAndUpdate(
-                    { inventoryLot: lot.id, location },
+                    { inventoryLot: lot.id, inventoryLocation },
                     { $inc: { quantity } },
                     { upsert: true, new: true, session },
                 );
@@ -205,26 +228,35 @@ export class MongoInventoryRepository extends InventoryRepository {
     }
 
     async getLocationStock(locationId) {
+        const inventoryLocationId = await resolveInventoryLocationIdForRead(locationId);
+        if (!inventoryLocationId) return 0;
+
         const result = await InventoryLocationDetailModel.aggregate([
-            { $match: { location: new mongoose.Types.ObjectId(locationId) } },
+            { $match: { inventoryLocation: inventoryLocationId } },
             { $group: { _id: null, stock: { $sum: '$quantity' } } },
         ]);
         return result[0]?.stock ?? 0;
     }
 
     async getLotQuantityAtLocation(lotId, locationId) {
-        const detail = await InventoryLocationDetailModel.findOne({ inventoryLot: lotId, location: locationId });
+        const inventoryLocationId = await resolveInventoryLocationIdForRead(locationId);
+        if (!inventoryLocationId) return 0;
+
+        const detail = await InventoryLocationDetailModel.findOne({ inventoryLot: lotId, inventoryLocation: inventoryLocationId });
         return detail?.quantity ?? 0;
     }
 
     async findLocationDetailsByLot(lotId) {
         const docs = await InventoryLocationDetailModel.find({ inventoryLot: lotId, quantity: { $gt: 0 } })
-            .populate({ path: 'location', select: 'code warehouse type' });
-        return docs.map((d) => ({ location: d.location, quantity: d.quantity }));
+            .populate({ path: 'inventoryLocation', populate: { path: 'location', select: 'code warehouse type' } });
+        return docs.map((d) => ({ location: d.inventoryLocation?.location, quantity: d.quantity }));
     }
 
     async findLotDetailsByLocation(locationId) {
-        const docs = await InventoryLocationDetailModel.find({ location: locationId, quantity: { $gt: 0 } })
+        const inventoryLocationId = await resolveInventoryLocationIdForRead(locationId);
+        if (!inventoryLocationId) return [];
+
+        const docs = await InventoryLocationDetailModel.find({ inventoryLocation: inventoryLocationId, quantity: { $gt: 0 } })
             .populate({
                 path: 'inventoryLot',
                 select: 'lotCode product',
@@ -243,13 +275,16 @@ export class MongoInventoryRepository extends InventoryRepository {
                 const totalCost = round2(unitCost * quantity);
                 const product = lot.product?._id || lot.product;
 
+                const fromInventoryLocation = await resolveInventoryLocationIdForWrite(fromLocation, session);
+                const toInventoryLocation = await resolveInventoryLocationIdForWrite(toLocation, session);
+
                 movements = await InventoryMovementModel.create(
                     [
                         {
                             product,
                             inventoryLot: lot.id,
                             warehouse: fromWarehouse,
-                            location: fromLocation,
+                            inventoryLocation: fromInventoryLocation,
                             movementType: 'transfer',
                             movementDate: new Date(),
                             quantityIn: 0,
@@ -264,7 +299,7 @@ export class MongoInventoryRepository extends InventoryRepository {
                             product,
                             inventoryLot: lot.id,
                             warehouse: toWarehouse,
-                            location: toLocation,
+                            inventoryLocation: toInventoryLocation,
                             movementType: 'transfer',
                             movementDate: new Date(),
                             quantityIn: quantity,
@@ -282,13 +317,13 @@ export class MongoInventoryRepository extends InventoryRepository {
                 );
 
                 await InventoryLocationDetailModel.findOneAndUpdate(
-                    { inventoryLot: lot.id, location: fromLocation },
+                    { inventoryLot: lot.id, inventoryLocation: fromInventoryLocation },
                     { $inc: { quantity: -quantity } },
                     { session },
                 );
 
                 await InventoryLocationDetailModel.findOneAndUpdate(
-                    { inventoryLot: lot.id, location: toLocation },
+                    { inventoryLot: lot.id, inventoryLocation: toInventoryLocation },
                     { $inc: { quantity } },
                     { upsert: true, session },
                 );
@@ -305,7 +340,12 @@ export class MongoInventoryRepository extends InventoryRepository {
 
     async findMovements({ location, product, inventoryLot, warehouse, movementType, dateFrom, dateTo, page = 1, limit = 20 } = {}) {
         const filter = {};
-        if (location) filter.location = location;
+        if (location) {
+            const inventoryLocationId = await resolveInventoryLocationIdForRead(location);
+            // Si nunca se creó un InventoryLocation para esta Location, nunca
+            // hubo movimientos ahí: devolver vacío en vez de caer a "sin filtro".
+            filter.inventoryLocation = inventoryLocationId ?? new mongoose.Types.ObjectId();
+        }
         if (product) filter.product = product;
         if (inventoryLot) filter.inventoryLot = inventoryLot;
         if (warehouse) filter.warehouse = warehouse;
@@ -333,6 +373,7 @@ export class MongoInventoryRepository extends InventoryRepository {
 
             await session.withTransaction(async () => {
                 const product = lot.product?._id || lot.product;
+                const inventoryLocation = await resolveInventoryLocationIdForWrite(location, session);
                 const existingAverage = await InventoryCostAverageModel.findOne({ company, product }).session(session);
                 const previousQty = existingAverage?.quantityOnHand || 0;
                 const previousValue = existingAverage?.inventoryValue || 0;
@@ -349,12 +390,12 @@ export class MongoInventoryRepository extends InventoryRepository {
                     newValue = round2(previousValue + totalCost);
 
                     [movement] = await InventoryMovementModel.create(
-                        [{ product, inventoryLot: lot.id, warehouse, location, movementType, movementDate: new Date(), quantityIn: quantity, quantityOut: 0, unitCost, totalCost, referenceType, referenceId, user }],
+                        [{ product, inventoryLot: lot.id, warehouse, inventoryLocation, movementType, movementDate: new Date(), quantityIn: quantity, quantityOut: 0, unitCost, totalCost, referenceType, referenceId, user }],
                         { session },
                     );
 
                     await InventoryLocationDetailModel.findOneAndUpdate(
-                        { inventoryLot: lot.id, location },
+                        { inventoryLot: lot.id, inventoryLocation },
                         { $inc: { quantity } },
                         { upsert: true, session },
                     );
@@ -367,12 +408,12 @@ export class MongoInventoryRepository extends InventoryRepository {
                     newValue = round2(previousValue - totalCost);
 
                     [movement] = await InventoryMovementModel.create(
-                        [{ product, inventoryLot: lot.id, warehouse, location, movementType, movementDate: new Date(), quantityIn: 0, quantityOut: quantity, unitCost, totalCost, referenceType, referenceId, user }],
+                        [{ product, inventoryLot: lot.id, warehouse, inventoryLocation, movementType, movementDate: new Date(), quantityIn: 0, quantityOut: quantity, unitCost, totalCost, referenceType, referenceId, user }],
                         { session },
                     );
 
                     await InventoryLocationDetailModel.findOneAndUpdate(
-                        { inventoryLot: lot.id, location },
+                        { inventoryLot: lot.id, inventoryLocation },
                         { $inc: { quantity: -quantity } },
                         { session },
                     );

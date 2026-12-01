@@ -18,9 +18,11 @@ const inventoryMovementSchema = new Schema({
         ref: 'Warehouse',
         required: [true, 'El almacén es obligatorio'],
     },
-    location: {
+    // ERS v1.1 6.9: antes apuntaba directo a Location; ahora a InventoryLocation
+    // (ver inventoryLocationDetailMongooseModel.js).
+    inventoryLocation: {
         type: Schema.Types.ObjectId,
-        ref: 'Location',
+        ref: 'InventoryLocation',
     },
     movementType: {
         type: String,
@@ -73,7 +75,7 @@ const inventoryMovementSchema = new Schema({
 inventoryMovementSchema.index({ product: 1 });
 inventoryMovementSchema.index({ inventoryLot: 1 });
 inventoryMovementSchema.index({ warehouse: 1 });
-inventoryMovementSchema.index({ location: 1 });
+inventoryMovementSchema.index({ inventoryLocation: 1 });
 inventoryMovementSchema.index({ referenceType: 1, referenceId: 1 });
 
 export const InventoryMovementModel = model('InventoryMovement', inventoryMovementSchema);
