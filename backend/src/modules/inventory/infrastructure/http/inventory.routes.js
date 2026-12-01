@@ -45,7 +45,7 @@ const inventoryLotAudit = {
 
 const movementAudit = {
     entityModel: InventoryMovementModel,
-    snapshot: { fields: ['product', 'inventoryLot', 'warehouse', 'location', 'movementType', 'quantityIn', 'quantityOut', 'unitCost', 'totalCost', 'referenceType', 'referenceId'] },
+    snapshot: { fields: ['product', 'inventoryLot', 'warehouse', 'inventoryLocation', 'movementType', 'quantityIn', 'quantityOut', 'unitCost', 'totalCost', 'referenceType', 'referenceId'] },
     // InventoryMovement no tiene campo `name`: describimos el ajuste por tipo+cantidad.
     resolveEntityName: (entity) => `${entity.movementType === 'return' ? 'Devolución' : 'Ajuste'} · ${entity.quantityIn || entity.quantityOut} u.`,
 };
