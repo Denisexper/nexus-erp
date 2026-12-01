@@ -6,14 +6,18 @@ import { MongoInventoryRepository } from '#modules/inventory/infrastructure/pers
 import { MongoWarehouseRepository } from '#modules/warehouses/infrastructure/persistence/MongoWarehouseRepository.js';
 import { MongoLocationRepository } from '#modules/locations/infrastructure/persistence/MongoLocationRepository.js';
 import { MongoBranchRepository } from '#modules/branches/infrastructure/persistence/MongoBranchRepository.js';
+import { MongoVehicleRepository } from '#modules/vehicles/infrastructure/persistence/MongoVehicleRepository.js';
+import { MongoEmployeeRepository } from '#modules/employees/infrastructure/persistence/MongoEmployeeRepository.js';
 
 import { InventoryTransferModel } from '../persistence/inventoryTransferMongooseModel.js';
 import { MongoInventoryTransferRepository } from '../persistence/MongoInventoryTransferRepository.js';
 import { CreateTransferUseCase } from '../../application/use-cases/createTransfer.js';
+import { AuthorizeTransferUseCase } from '../../application/use-cases/authorizeTransfer.js';
 import { DispatchTransferUseCase } from '../../application/use-cases/dispatchTransfer.js';
 import { ReceiveTransferUseCase } from '../../application/use-cases/receiveTransfer.js';
 import { ReportTransferIncidentUseCase } from '../../application/use-cases/reportIncident.js';
 import { ResolveIncidentUseCase } from '../../application/use-cases/resolveIncident.js';
+import { CancelTransferUseCase } from '../../application/use-cases/cancelTransfer.js';
 import { ListTransfersUseCase } from '../../application/use-cases/listTransfers.js';
 import { GetTransferByIdUseCase } from '../../application/use-cases/getTransferById.js';
 import { InventoryTransferController } from './inventoryTransfer.controller.js';
@@ -24,13 +28,17 @@ const inventoryRepository = new MongoInventoryRepository();
 const warehouseRepository = new MongoWarehouseRepository();
 const locationRepository = new MongoLocationRepository();
 const branchRepository = new MongoBranchRepository();
+const vehicleRepository = new MongoVehicleRepository();
+const employeeRepository = new MongoEmployeeRepository();
 
 const controller = new InventoryTransferController({
     createTransfer: new CreateTransferUseCase(inventoryTransferRepository, inventoryRepository, warehouseRepository, locationRepository, branchRepository),
-    dispatchTransfer: new DispatchTransferUseCase(inventoryTransferRepository, inventoryRepository),
+    authorizeTransfer: new AuthorizeTransferUseCase(inventoryTransferRepository),
+    dispatchTransfer: new DispatchTransferUseCase(inventoryTransferRepository, inventoryRepository, vehicleRepository, employeeRepository, branchRepository),
     receiveTransfer: new ReceiveTransferUseCase(inventoryTransferRepository, inventoryRepository),
     reportIncident: new ReportTransferIncidentUseCase(inventoryTransferRepository),
-    resolveIncident: new ResolveIncidentUseCase(inventoryTransferRepository),
+    resolveIncident: new ResolveIncidentUseCase(inventoryTransferRepository, inventoryRepository),
+    cancelTransfer: new CancelTransferUseCase(inventoryTransferRepository),
     listTransfers: new ListTransfersUseCase(inventoryTransferRepository),
     getTransferById: new GetTransferByIdUseCase(inventoryTransferRepository),
 });
@@ -39,15 +47,17 @@ const router = Router();
 
 const transferAudit = {
     entityModel: InventoryTransferModel,
-    snapshot: { fields: ['company', 'transferCode', 'sourceWarehouse', 'destinationWarehouse', 'vehicleLocation', 'status', 'notes'] },
+    snapshot: { fields: ['company', 'transferCode', 'sourceWarehouse', 'destinationWarehouse', 'vehicle', 'driverEmployee', 'status', 'notes'] },
     // InventoryTransfer no tiene campo `name`: usamos el código visible (TRF-00001).
     resolveEntityName: (entity) => entity.transferCode,
 };
 
-// Módulo de Traslados de Inventario (ERS v1.0, cap. 6.9), Fase 3. Un solo
-// permiso cubre todo el ciclo (RN-INV-008/009/019, 6.9.13/6.9.19):
-// EN_PREPARACION -> EN_TRANSITO -> RECIBIDO (o -> INCIDENCIA). La resolución
-// manual de una incidencia queda fuera de alcance de esta entrega.
+// Módulo de Traslados de Inventario (ERS v1.1, cap. 6.9) — Fase 3: máquina de
+// estados ampliada y movimiento de dos tramos (RN-INV-008/009/019):
+// DRAFT -> AUTHORIZED -> IN_TRANSIT -> PARTIALLY_RECEIVED -> RECEIVED, con
+// las ramas WITH_DISCREPANCY y CANCELLED. Un solo permiso sigue cubriendo
+// todo el ciclo (las claves granulares del plan quedan para la Fase 4 de
+// RBAC — ver [[project_ers_v1.1_traslados_plan_session]]).
 const routes = [
     {
         method: 'GET',
@@ -75,9 +85,17 @@ const routes = [
     },
     {
         method: 'PATCH',
+        path: '/:id/authorize',
+        permission: 'inventory.transfer',
+        description: 'Autorizar traslado (DRAFT -> AUTHORIZED)',
+        handler: controller.authorize,
+        middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
+    },
+    {
+        method: 'PATCH',
         path: '/:id/dispatch',
         permission: 'inventory.transfer',
-        description: 'Despachar traslado (origen -> vehículo)',
+        description: 'Despachar traslado: asigna vehículo/conductor y escribe origen -> vehículo',
         handler: controller.dispatch,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
     },
@@ -85,7 +103,7 @@ const routes = [
         method: 'PATCH',
         path: '/:id/receive',
         permission: 'inventory.transfer',
-        description: 'Recibir traslado (vehículo -> destino)',
+        description: 'Recibir traslado (total o parcial): escribe vehículo -> destino',
         handler: controller.receive,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
     },
@@ -93,18 +111,24 @@ const routes = [
         method: 'PATCH',
         path: '/:id/incident',
         permission: 'inventory.transfer',
-        description: 'Reportar incidencia en un traslado en tránsito',
+        description: 'Reportar discrepancia en un traslado despachado',
         handler: controller.reportIncident,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
     },
     {
-        // Fase 5: resolución manual de una incidencia — reanudar o dar la
-        // mercancía por perdida (ver resolveIncident.js).
         method: 'PATCH',
         path: '/:id/resolve-incident',
         permission: 'inventory.transfer',
-        description: 'Resolver incidencia de un traslado (reanudar o dar por perdida la mercancía)',
+        description: 'Resolver discrepancia de un traslado (reanudar o dar por perdida la mercancía pendiente)',
         handler: controller.resolveIncident,
+        middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
+    },
+    {
+        method: 'PATCH',
+        path: '/:id/cancel',
+        permission: 'inventory.transfer',
+        description: 'Cancelar traslado (solo antes de despachar)',
+        handler: controller.cancel,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
     }
 ];

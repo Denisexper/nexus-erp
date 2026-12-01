@@ -5,21 +5,17 @@ import {
   DestinationWarehouseNotFoundError,
   EmptyTransferError,
   InventoryLotNotFoundForTransferError,
-  VehicleLocationRequiredError,
-  InvalidVehicleLocationError,
   SourceLocationNotFoundError,
   DestinationLocationNotFoundError,
-  DestinationLocationCannotBeVehicleError,
   InvalidTransferQuantityError,
   InsufficientQuantityAtSourceError,
 } from '../../domain/errors.js';
-import { resolveBranchIdsForCompany, resolveWarehouseIdsForCompany } from '#shared/lib/tenantScope.js';
+import { resolveBranchIdsForCompany } from '#shared/lib/tenantScope.js';
 
-// ERS 6.9.13/6.9.19: solo planifica (cabecera + líneas), todavía no mueve
-// stock — eso pasa al despachar (dispatchTransfer). La ubicación tipo
-// vehículo se exige siempre en esta fase: no se implementa el atajo de
-// traslado directo entre ubicaciones de un mismo almacén sin pasar por un
-// vehículo (queda fuera de alcance de esta entrega).
+// ERS v1.1 6.9.13/6.9.19 — Fase 3: solo planifica (cabecera + líneas, estado
+// DRAFT), todavía no mueve stock ni exige vehículo/conductor — eso se asigna
+// al despachar (ver dispatchTransfer.js). Cada línea pide `quantityRequested`;
+// `quantityDispatched` se decide recién al despachar.
 export class CreateTransferUseCase {
   constructor(inventoryTransferRepository, inventoryRepository, warehouseRepository, locationRepository, branchRepository) {
     this.inventoryTransferRepository = inventoryTransferRepository;
@@ -29,7 +25,7 @@ export class CreateTransferUseCase {
     this.branchRepository = branchRepository;
   }
 
-  async execute({ sourceWarehouse, destinationWarehouse, vehicleLocation, transferDate, notes, lines = [] }, company, user) {
+  async execute({ sourceWarehouse, destinationWarehouse, transferDate, notes, lines = [] }, company, user) {
     const branchIds = await resolveBranchIdsForCompany(company, this.branchRepository);
 
     const sourceWarehouseDoc = await this.warehouseRepository.findById(sourceWarehouse, branchIds);
@@ -37,14 +33,6 @@ export class CreateTransferUseCase {
 
     const destinationWarehouseDoc = await this.warehouseRepository.findById(destinationWarehouse, branchIds);
     if (!destinationWarehouseDoc) throw new DestinationWarehouseNotFoundError();
-
-    if (!vehicleLocation) throw new VehicleLocationRequiredError();
-    // Las ubicaciones tipo vehículo son un activo de la empresa, no de un
-    // almacén puntual (ver nota en el plan): se valida contra cualquier
-    // almacén de la company, no solo el de origen.
-    const warehouseIds = await resolveWarehouseIdsForCompany(company, this.branchRepository, this.warehouseRepository);
-    const vehicleLocationDoc = await this.locationRepository.findById(vehicleLocation, warehouseIds);
-    if (!vehicleLocationDoc || vehicleLocationDoc.type !== 'vehicle') throw new InvalidVehicleLocationError();
 
     if (!lines.length) throw new EmptyTransferError();
 
@@ -58,9 +46,8 @@ export class CreateTransferUseCase {
 
       const destinationLocationDoc = await this.locationRepository.findById(line.destinationLocation, [destinationWarehouse]);
       if (!destinationLocationDoc) throw new DestinationLocationNotFoundError();
-      if (destinationLocationDoc.type === 'vehicle') throw new DestinationLocationCannotBeVehicleError();
 
-      const quantity = Number(line.quantityDispatched);
+      const quantity = Number(line.quantityRequested);
       if (!(quantity > 0)) throw new InvalidTransferQuantityError();
 
       const available = await this.inventoryRepository.getLotQuantityAtLocation(line.inventoryLot, line.sourceLocation);
@@ -72,7 +59,7 @@ export class CreateTransferUseCase {
           product: lot.product?._id || lot.product,
           sourceLocation: line.sourceLocation,
           destinationLocation: line.destinationLocation,
-          quantityDispatched: quantity,
+          quantityRequested: quantity,
           unitCost: lot.unitCost,
           notes: line.notes,
         }),
@@ -86,9 +73,8 @@ export class CreateTransferUseCase {
       transferCode,
       sourceWarehouse,
       destinationWarehouse,
-      vehicleLocation,
       transferDate: transferDate || new Date(),
-      status: 'preparing',
+      status: 'draft',
       user,
       notes,
     });

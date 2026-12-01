@@ -5,15 +5,20 @@ import {
   DestinationWarehouseNotFoundError,
   EmptyTransferError,
   InventoryLotNotFoundForTransferError,
-  VehicleLocationRequiredError,
-  InvalidVehicleLocationError,
   SourceLocationNotFoundError,
   DestinationLocationNotFoundError,
-  DestinationLocationCannotBeVehicleError,
   InvalidTransferQuantityError,
   InsufficientQuantityAtSourceError,
   InvalidTransferStatusTransitionError,
   InvalidReceivedQuantityError,
+  VehicleRequiredForDispatchError,
+  DriverRequiredForDispatchError,
+  VehicleNotFoundForTransferError,
+  InactiveVehicleForTransferError,
+  DriverNotFoundForTransferError,
+  InactiveDriverForTransferError,
+  VehicleAlreadyInActiveTransferError,
+  InvalidDispatchedQuantityError,
 } from '../../domain/errors.js';
 
 const BAD_REQUEST_ERRORS = [
@@ -22,15 +27,20 @@ const BAD_REQUEST_ERRORS = [
   DestinationWarehouseNotFoundError,
   EmptyTransferError,
   InventoryLotNotFoundForTransferError,
-  VehicleLocationRequiredError,
-  InvalidVehicleLocationError,
   SourceLocationNotFoundError,
   DestinationLocationNotFoundError,
-  DestinationLocationCannotBeVehicleError,
   InvalidTransferQuantityError,
   InsufficientQuantityAtSourceError,
   InvalidTransferStatusTransitionError,
   InvalidReceivedQuantityError,
+  VehicleRequiredForDispatchError,
+  DriverRequiredForDispatchError,
+  VehicleNotFoundForTransferError,
+  InactiveVehicleForTransferError,
+  DriverNotFoundForTransferError,
+  InactiveDriverForTransferError,
+  VehicleAlreadyInActiveTransferError,
+  InvalidDispatchedQuantityError,
 ];
 
 const NOT_FOUND_ERRORS = [InventoryTransferNotFoundError];
@@ -42,6 +52,7 @@ const toDetailDTO = (detail) => ({
   product: detail.product,
   sourceLocation: detail.sourceLocation,
   destinationLocation: detail.destinationLocation,
+  quantityRequested: detail.quantityRequested,
   quantityDispatched: detail.quantityDispatched,
   quantityReceived: detail.quantityReceived,
   unitCost: detail.unitCost,
@@ -55,10 +66,13 @@ const toTransferDTO = (transfer) => ({
   transferCode: transfer.transferCode,
   sourceWarehouse: transfer.sourceWarehouse,
   destinationWarehouse: transfer.destinationWarehouse,
-  vehicleLocation: transfer.vehicleLocation,
+  vehicle: transfer.vehicle,
+  driverEmployee: transfer.driverEmployee,
   transferDate: transfer.transferDate,
+  authorizedAt: transfer.authorizedAt,
   dispatchedAt: transfer.dispatchedAt,
   receivedAt: transfer.receivedAt,
+  discrepancyResolvedAt: transfer.discrepancyResolvedAt,
   status: transfer.status,
   user: transfer.user,
   notes: transfer.notes,
@@ -67,12 +81,24 @@ const toTransferDTO = (transfer) => ({
 });
 
 export class InventoryTransferController {
-  constructor({ createTransfer, dispatchTransfer, receiveTransfer, reportIncident, resolveIncident, listTransfers, getTransferById }) {
+  constructor({
+    createTransfer,
+    authorizeTransfer,
+    dispatchTransfer,
+    receiveTransfer,
+    reportIncident,
+    resolveIncident,
+    cancelTransfer,
+    listTransfers,
+    getTransferById,
+  }) {
     this.createTransferUseCase = createTransfer;
+    this.authorizeTransferUseCase = authorizeTransfer;
     this.dispatchTransferUseCase = dispatchTransfer;
     this.receiveTransferUseCase = receiveTransfer;
     this.reportIncidentUseCase = reportIncident;
     this.resolveIncidentUseCase = resolveIncident;
+    this.cancelTransferUseCase = cancelTransfer;
     this.listTransfersUseCase = listTransfers;
     this.getTransferByIdUseCase = getTransferById;
   }
@@ -120,9 +146,9 @@ export class InventoryTransferController {
 
   create = async (req, res) => {
     try {
-      const { sourceWarehouse, destinationWarehouse, vehicleLocation, transferDate, notes, lines } = req.body;
+      const { sourceWarehouse, destinationWarehouse, transferDate, notes, lines } = req.body;
       const transfer = await this.createTransferUseCase.execute(
-        { sourceWarehouse, destinationWarehouse, vehicleLocation, transferDate, notes, lines },
+        { sourceWarehouse, destinationWarehouse, transferDate, notes, lines },
         req.user.companyId,
         req.user.id,
       );
@@ -132,9 +158,24 @@ export class InventoryTransferController {
     }
   };
 
+  authorize = async (req, res) => {
+    try {
+      const transfer = await this.authorizeTransferUseCase.execute(req.params.id, req.user.companyId, req.user.id);
+      res.status(200).json({ msj: 'Traslado autorizado correctamente', inventoryTransfer: toTransferDTO(transfer) });
+    } catch (error) {
+      this.#handleError(res, error, 'Error autorizando el traslado');
+    }
+  };
+
   dispatch = async (req, res) => {
     try {
-      const transfer = await this.dispatchTransferUseCase.execute(req.params.id, req.user.companyId, req.user.id);
+      const { vehicle, driverEmployee, dispatches } = req.body;
+      const transfer = await this.dispatchTransferUseCase.execute(
+        req.params.id,
+        { vehicle, driverEmployee, dispatches },
+        req.user.companyId,
+        req.user.id,
+      );
       res.status(200).json({ msj: 'Traslado despachado correctamente', inventoryTransfer: toTransferDTO(transfer) });
     } catch (error) {
       this.#handleError(res, error, 'Error despachando el traslado');
@@ -155,9 +196,9 @@ export class InventoryTransferController {
     try {
       const { notes } = req.body;
       const transfer = await this.reportIncidentUseCase.execute(req.params.id, { notes }, req.user.companyId);
-      res.status(200).json({ msj: 'Incidencia registrada correctamente', inventoryTransfer: toTransferDTO(transfer) });
+      res.status(200).json({ msj: 'Discrepancia registrada correctamente', inventoryTransfer: toTransferDTO(transfer) });
     } catch (error) {
-      this.#handleError(res, error, 'Error registrando la incidencia');
+      this.#handleError(res, error, 'Error registrando la discrepancia');
     }
   };
 
@@ -165,9 +206,19 @@ export class InventoryTransferController {
     try {
       const { action, notes } = req.body;
       const transfer = await this.resolveIncidentUseCase.execute(req.params.id, { action, notes }, req.user.companyId, req.user.id);
-      res.status(200).json({ msj: 'Incidencia resuelta correctamente', inventoryTransfer: toTransferDTO(transfer) });
+      res.status(200).json({ msj: 'Discrepancia resuelta correctamente', inventoryTransfer: toTransferDTO(transfer) });
     } catch (error) {
-      this.#handleError(res, error, 'Error resolviendo la incidencia');
+      this.#handleError(res, error, 'Error resolviendo la discrepancia');
+    }
+  };
+
+  cancel = async (req, res) => {
+    try {
+      const { notes } = req.body;
+      const transfer = await this.cancelTransferUseCase.execute(req.params.id, { notes }, req.user.companyId);
+      res.status(200).json({ msj: 'Traslado cancelado correctamente', inventoryTransfer: toTransferDTO(transfer) });
+    } catch (error) {
+      this.#handleError(res, error, 'Error cancelando el traslado');
     }
   };
 }

@@ -7,23 +7,30 @@ import Layout from "../../components/layout/Layout";
 import Pagination from "../../components/Pagination";
 import { showToast } from "../../utils/toast";
 import TransferFormModal from "./TransferFormModal";
+import TransferDispatchModal from "./TransferDispatchModal";
 import TransferReceiveModal from "./TransferReceiveModal";
 import ReportIncidentModal from "./ReportIncidentModal";
 
+// ERS v1.1 6.9.19: DRAFT -> AUTHORIZED -> IN_TRANSIT -> PARTIALLY_RECEIVED
+// -> RECEIVED, con las ramas WITH_DISCREPANCY y CANCELLED.
 const STATUS_LABELS = {
-  preparing: "En preparación",
+  draft: "Borrador",
+  authorized: "Autorizado",
   in_transit: "En tránsito",
+  partially_received: "Recibido parcial",
   received: "Recibido",
-  incident: "Incidencia",
-  resolved: "Resuelto (pérdida)",
+  with_discrepancy: "Discrepancia",
+  cancelled: "Cancelado",
 };
 
 const STATUS_BADGE_CLASS = {
-  preparing: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400",
+  draft: "bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400",
+  authorized: "bg-amber-50 dark:bg-amber-500/10 text-amber-600 dark:text-amber-400",
   in_transit: "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400",
+  partially_received: "bg-blue-50 dark:bg-blue-500/10 text-blue-600 dark:text-blue-400",
   received: "bg-green-50 dark:bg-green-500/10 text-green-600 dark:text-green-400",
-  incident: "bg-coral-50 dark:bg-coral/10 text-coral-600 dark:text-coral",
-  resolved: "bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400",
+  with_discrepancy: "bg-coral-50 dark:bg-coral/10 text-coral-600 dark:text-coral",
+  cancelled: "bg-gray-100 dark:bg-white/10 text-gray-500 dark:text-gray-400",
 };
 
 function InventoryTransfers() {
@@ -45,6 +52,7 @@ function InventoryTransfers() {
   );
 
   const [showFormModal, setShowFormModal] = createSignal(false);
+  const [showDispatchModal, setShowDispatchModal] = createSignal(false);
   const [showReceiveModal, setShowReceiveModal] = createSignal(false);
   const [showIncidentModal, setShowIncidentModal] = createSignal(false);
   const [activeTransfer, setActiveTransfer] = createSignal(null);
@@ -57,18 +65,42 @@ function InventoryTransfers() {
     refetch();
   };
 
-  const dispatch = (transfer) => {
-    showToast.confirm(`¿Despachar el traslado ${transfer.transferCode}? Esto descuenta el stock del origen.`, async () => {
+  const authorize = (transfer) => {
+    showToast.confirm(`¿Autorizar el traslado ${transfer.transferCode}?`, async () => {
       setActionLoading(true);
       try {
-        await inventoryTransfersApi.dispatch(transfer.id);
-        showToast.success("Traslado despachado correctamente");
+        await inventoryTransfersApi.authorize(transfer.id);
+        showToast.success("Traslado autorizado correctamente");
         refetch();
       } catch (error) {
         showToast.error(error.message);
       }
       setActionLoading(false);
     });
+  };
+
+  const cancel = (transfer) => {
+    showToast.confirm(`¿Cancelar el traslado ${transfer.transferCode}? No se puede deshacer.`, async () => {
+      setActionLoading(true);
+      try {
+        await inventoryTransfersApi.cancel(transfer.id, {});
+        showToast.success("Traslado cancelado correctamente");
+        refetch();
+      } catch (error) {
+        showToast.error(error.message);
+      }
+      setActionLoading(false);
+    });
+  };
+
+  const openDispatch = (transfer) => {
+    setActiveTransfer(transfer);
+    setShowDispatchModal(true);
+  };
+
+  const handleDispatched = () => {
+    setShowDispatchModal(false);
+    refetch();
   };
 
   const openReceive = (transfer) => {
@@ -92,7 +124,7 @@ function InventoryTransfers() {
   };
 
   const resumeFromIncident = (transfer) => {
-    showToast.confirm(`¿Reanudar el traslado ${transfer.transferCode}? Vuelve a "En tránsito" tal cual estaba, sin tocar el inventario.`, async () => {
+    showToast.confirm(`¿Reanudar el traslado ${transfer.transferCode}? Vuelve a tránsito tal cual estaba, sin tocar el inventario.`, async () => {
       setActionLoading(true);
       try {
         await inventoryTransfersApi.resolveIncident(transfer.id, { action: "resume" });
@@ -107,7 +139,7 @@ function InventoryTransfers() {
 
   const writeOffFromIncident = (transfer) => {
     showToast.confirm(
-      `¿Dar por perdida la mercancía del traslado ${transfer.transferCode}? El traslado se cerrará sin recepción. No se puede deshacer.`,
+      `¿Dar por perdida la mercancía pendiente del traslado ${transfer.transferCode}? Se registra un ajuste y el traslado se cierra. No se puede deshacer.`,
       async () => {
         setActionLoading(true);
         try {
@@ -168,6 +200,9 @@ function InventoryTransfers() {
                       Origen → Destino
                     </th>
                     <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
+                      Vehículo / Conductor
+                    </th>
+                    <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
                       Fecha
                     </th>
                     <th class="text-left px-6 py-3 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider">
@@ -187,6 +222,11 @@ function InventoryTransfers() {
                           {transfer.sourceWarehouse?.name} → {transfer.destinationWarehouse?.name}
                         </td>
                         <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
+                          <Show when={transfer.vehicle} fallback="—">
+                            {transfer.vehicle?.plate} · {transfer.driverEmployee?.firstName} {transfer.driverEmployee?.lastName}
+                          </Show>
+                        </td>
+                        <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
                           {new Date(transfer.transferDate).toLocaleDateString("es-ES")}
                         </td>
                         <td class="px-6 py-4">
@@ -196,16 +236,38 @@ function InventoryTransfers() {
                         </td>
                         <td class="px-6 py-4">
                           <div class="flex items-center justify-end gap-2">
-                            <Show when={transfer.status === "preparing"}>
+                            <Show when={transfer.status === "draft"}>
                               <button
                                 disabled={actionLoading()}
-                                onClick={() => dispatch(transfer)}
+                                onClick={() => authorize(transfer)}
                                 class="text-xs px-3 py-1.5 rounded-md border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-50"
+                              >
+                                Autorizar
+                              </button>
+                              <button
+                                disabled={actionLoading()}
+                                onClick={() => cancel(transfer)}
+                                class="text-xs px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+                              >
+                                Cancelar
+                              </button>
+                            </Show>
+                            <Show when={transfer.status === "authorized"}>
+                              <button
+                                onClick={() => openDispatch(transfer)}
+                                class="text-xs px-3 py-1.5 rounded-md border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
                               >
                                 Despachar
                               </button>
+                              <button
+                                disabled={actionLoading()}
+                                onClick={() => cancel(transfer)}
+                                class="text-xs px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+                              >
+                                Cancelar
+                              </button>
                             </Show>
-                            <Show when={transfer.status === "in_transit"}>
+                            <Show when={["in_transit", "partially_received"].includes(transfer.status)}>
                               <button
                                 onClick={() => openReceive(transfer)}
                                 class="text-xs px-3 py-1.5 rounded-md border border-green-200 dark:border-green-500/30 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 transition-colors"
@@ -216,10 +278,10 @@ function InventoryTransfers() {
                                 onClick={() => openIncident(transfer)}
                                 class="text-xs px-3 py-1.5 rounded-md border border-coral-200 dark:border-coral/30 text-coral-600 dark:text-coral hover:bg-coral-50 dark:hover:bg-coral/10 transition-colors"
                               >
-                                Incidencia
+                                Discrepancia
                               </button>
                             </Show>
-                            <Show when={transfer.status === "incident"}>
+                            <Show when={transfer.status === "with_discrepancy" && !transfer.discrepancyResolvedAt}>
                               <button
                                 disabled={actionLoading()}
                                 onClick={() => resumeFromIncident(transfer)}
@@ -256,6 +318,14 @@ function InventoryTransfers() {
 
         <Show when={showFormModal()}>
           <TransferFormModal onClose={() => setShowFormModal(false)} onSaved={handleCreated} />
+        </Show>
+
+        <Show when={showDispatchModal()}>
+          <TransferDispatchModal
+            transfer={activeTransfer()}
+            onClose={() => setShowDispatchModal(false)}
+            onSaved={handleDispatched}
+          />
         </Show>
 
         <Show when={showReceiveModal()}>

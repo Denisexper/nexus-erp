@@ -22,9 +22,22 @@ export class InventoryTransferRepository {
     throw new Error('InventoryTransferRepository.updateStatus no implementado');
   }
 
-  // Marca la cantidad realmente recibida de una línea (puede ser menor a la
-  // despachada).
-  async updateDetailReceived(_detailId, _quantityReceived) {
-    throw new Error('InventoryTransferRepository.updateDetailReceived no implementado');
+  // Fija la cantidad despachada de una línea (decidida al despachar, puede
+  // ser menor a quantityRequested si no había suficiente stock).
+  async updateDetailDispatched(_detailId, _quantityDispatched) {
+    throw new Error('InventoryTransferRepository.updateDetailDispatched no implementado');
+  }
+
+  // Suma `delta` a lo ya recibido de una línea (la recepción puede llegar en
+  // varias llamadas parciales — RN-INV-008 "las recepciones parciales
+  // conservarán el saldo pendiente en el vehículo").
+  async incrementDetailReceived(_detailId, _delta) {
+    throw new Error('InventoryTransferRepository.incrementDetailReceived no implementado');
+  }
+
+  // RN-INV-009: busca un traslado activo (despachado, no cerrado) que ya
+  // tenga asignado este vehículo, para impedir asignarlo dos veces.
+  async findActiveByVehicle(_vehicleId, _excludeTransferId) {
+    throw new Error('InventoryTransferRepository.findActiveByVehicle no implementado');
   }
 }

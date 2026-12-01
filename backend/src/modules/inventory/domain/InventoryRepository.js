@@ -63,14 +63,25 @@ export class InventoryRepository {
     throw new Error('InventoryRepository.findLotDetailsByLocation no implementado');
   }
 
+  // ERS v1.1 6.9/RN-INV-008: resuelve (creando si hace falta) el
+  // InventoryLocation que envuelve un Location (storage) o un vehículo —
+  // pasar exactamente una de las dos claves `{ location }` / `{ vehicle }`.
+  // Un vehículo nunca tuvo InventoryLocation antes de su primer despacho:
+  // se crea perezosamente la primera vez que se le asigna un traslado.
+  async resolveInventoryLocationId(_ids) {
+    throw new Error('InventoryRepository.resolveInventoryLocationId no implementado');
+  }
+
   // Operación atómica (transacción Mongo) usada por inventory-transfers al
-  // recibir un traslado: escribe una salida en fromLocation (fromWarehouse)
-  // y una entrada en toLocation (toWarehouse) — se piden ambos almacenes
-  // por separado porque fromLocation/toLocation casi siempre pertenecen a
-  // almacenes distintos. Ambos movimientos quedan como movementType
-  // 'transfer'. A diferencia de assignLotToLocation, NUNCA toca
-  // inventory_cost_averages (RN-INV-015). Devuelve los dos InventoryMovement
-  // creados.
+  // despachar (storage -> vehículo) y al recibir (vehículo -> storage) un
+  // traslado: escribe una salida en fromInventoryLocation y una entrada en
+  // toInventoryLocation, ambos YA resueltos (ver resolveInventoryLocationId).
+  // Un solo `warehouse` porque cada llamada cubre un solo tramo del
+  // traslado (origen->vehículo al despachar, vehículo->destino al recibir),
+  // nunca los dos almacenes a la vez. Ambos movimientos quedan como
+  // movementType 'transfer'. A diferencia de assignLotToLocation, NUNCA
+  // toca inventory_cost_averages (RN-INV-015). Devuelve los dos
+  // InventoryMovement creados.
   async recordTransferLeg(_data) {
     throw new Error('InventoryRepository.recordTransferLeg no implementado');
   }
@@ -90,7 +101,10 @@ export class InventoryRepository {
   // persona (conteo físico, daño, devolución aceptada), no un movimiento
   // interno de traslado. 'increase' usa lot.unitCost (vuelve al mismo
   // lote); 'decrease' valora la salida al costo promedio vigente de la
-  // empresa+producto, no al costo del lote.
+  // empresa+producto, no al costo del lote. Acepta `location` (Location id,
+  // uso original: ajuste manual) o `vehicle` (Vehicle id, uso nuevo en v1.1:
+  // dar por perdida la mercancía pendiente en un traslado con discrepancia)
+  // — exactamente uno de los dos.
   async recordValuedAdjustment(_data) {
     throw new Error('InventoryRepository.recordValuedAdjustment no implementado');
   }

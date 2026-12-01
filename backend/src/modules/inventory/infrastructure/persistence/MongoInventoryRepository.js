@@ -8,6 +8,7 @@ import { InventoryLocationDetailModel } from './inventoryLocationDetailMongooseM
 import { InventoryMovementModel } from './inventoryMovementMongooseModel.js';
 import { InventoryCostAverageModel } from './inventoryCostAverageMongooseModel.js';
 import { InventoryLocationModel } from '#modules/locations/infrastructure/persistence/inventoryLocationMongooseModel.js';
+import { VehicleLocationModel } from '#modules/locations/infrastructure/persistence/vehicleLocationMongooseModel.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -36,6 +37,25 @@ async function resolveInventoryLocationIdForWrite(locationId, session) {
 async function resolveInventoryLocationIdForRead(locationId) {
     const doc = await InventoryLocationModel.findOne({ location: locationId }).select('_id');
     return doc?._id ?? null;
+}
+
+// ERS v1.1 — Fase 3: igual idea que resolveInventoryLocationIdForWrite, pero
+// para un vehículo en vez de un Location. Un vehículo no tiene VehicleLocation
+// hasta su primer despacho — se crea perezosamente acá (decisión de alcance:
+// no se provisiona al dar de alta el vehículo, ver [[project_ers_v1.1_traslados_plan_session]]).
+async function resolveVehicleInventoryLocationIdForWrite(vehicleId, session) {
+    let vehicleLocation = await VehicleLocationModel.findOneAndUpdate(
+        { vehicle: vehicleId },
+        { $setOnInsert: { vehicle: vehicleId } },
+        { upsert: true, new: true, session },
+    );
+
+    const doc = await InventoryLocationModel.findOneAndUpdate(
+        { vehicleLocation: vehicleLocation._id },
+        { $setOnInsert: { locationType: 'vehicle', vehicleLocation: vehicleLocation._id } },
+        { upsert: true, new: true, session },
+    );
+    return doc._id;
 }
 
 const LOT_POPULATE = [
@@ -265,7 +285,22 @@ export class MongoInventoryRepository extends InventoryRepository {
         return docs.map((d) => ({ inventoryLot: d.inventoryLot, quantity: d.quantity }));
     }
 
-    async recordTransferLeg({ lot, fromWarehouse, toWarehouse, fromLocation, toLocation, quantity, company, user, referenceId }) {
+    // Punto de entrada público para que inventory-transfers resuelva, antes
+    // de llamar a recordTransferLeg, a qué InventoryLocation corresponde
+    // cada lado de un tramo del traslado — storage (Location) o vehículo.
+    async resolveInventoryLocationId({ location, vehicle }, session) {
+        if (location) return resolveInventoryLocationIdForWrite(location, session);
+        if (vehicle) return resolveVehicleInventoryLocationIdForWrite(vehicle, session);
+        throw new Error('resolveInventoryLocationId requiere location o vehicle');
+    }
+
+    // ERS v1.1 6.9/RN-INV-008 — Fase 3: un solo `warehouse` porque cada
+    // llamada cubre un solo tramo (origen->vehículo al despachar,
+    // vehículo->destino al recibir), nunca los dos almacenes del traslado a
+    // la vez. `fromInventoryLocation`/`toInventoryLocation` ya vienen
+    // resueltos por resolveInventoryLocationId — este método ya no sabe si
+    // son storage o vehículo.
+    async recordTransferLeg({ lot, warehouse, fromInventoryLocation, toInventoryLocation, quantity, company, user, referenceId }) {
         const session = await mongoose.startSession();
         try {
             let movements;
@@ -275,15 +310,12 @@ export class MongoInventoryRepository extends InventoryRepository {
                 const totalCost = round2(unitCost * quantity);
                 const product = lot.product?._id || lot.product;
 
-                const fromInventoryLocation = await resolveInventoryLocationIdForWrite(fromLocation, session);
-                const toInventoryLocation = await resolveInventoryLocationIdForWrite(toLocation, session);
-
                 movements = await InventoryMovementModel.create(
                     [
                         {
                             product,
                             inventoryLot: lot.id,
-                            warehouse: fromWarehouse,
+                            warehouse,
                             inventoryLocation: fromInventoryLocation,
                             movementType: 'transfer',
                             movementDate: new Date(),
@@ -298,7 +330,7 @@ export class MongoInventoryRepository extends InventoryRepository {
                         {
                             product,
                             inventoryLot: lot.id,
-                            warehouse: toWarehouse,
+                            warehouse,
                             inventoryLocation: toInventoryLocation,
                             movementType: 'transfer',
                             movementDate: new Date(),
@@ -366,14 +398,19 @@ export class MongoInventoryRepository extends InventoryRepository {
         return { items: docs.map(toMovementDomain), total };
     }
 
-    async recordValuedAdjustment({ lot, warehouse, location, quantity, direction, movementType, company, user, referenceId, referenceType }) {
+    // `location` (uso original: ajuste manual) o `vehicle` (ERS v1.1 — Fase
+    // 3: dar por perdida la mercancía pendiente en un traslado con
+    // discrepancia) — exactamente uno de los dos.
+    async recordValuedAdjustment({ lot, warehouse, location, vehicle, quantity, direction, movementType, company, user, referenceId, referenceType }) {
         const session = await mongoose.startSession();
         try {
             let movement;
 
             await session.withTransaction(async () => {
                 const product = lot.product?._id || lot.product;
-                const inventoryLocation = await resolveInventoryLocationIdForWrite(location, session);
+                const inventoryLocation = location
+                    ? await resolveInventoryLocationIdForWrite(location, session)
+                    : await resolveVehicleInventoryLocationIdForWrite(vehicle, session);
                 const existingAverage = await InventoryCostAverageModel.findOne({ company, product }).session(session);
                 const previousQty = existingAverage?.quantityOnHand || 0;
                 const previousValue = existingAverage?.inventoryValue || 0;

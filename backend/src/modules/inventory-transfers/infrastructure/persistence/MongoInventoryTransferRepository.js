@@ -1,6 +1,6 @@
 import mongoose from 'mongoose';
 import { InventoryTransferRepository } from '../../domain/InventoryTransferRepository.js';
-import { InventoryTransfer } from '../../domain/InventoryTransfer.js';
+import { InventoryTransfer, ACTIVE_VEHICLE_TRANSFER_STATUSES } from '../../domain/InventoryTransfer.js';
 import { InventoryTransferDetail } from '../../domain/InventoryTransferDetail.js';
 import { InvalidInventoryTransferIdError } from '../../domain/errors.js';
 import { InventoryTransferModel } from './inventoryTransferMongooseModel.js';
@@ -15,7 +15,8 @@ const assertValidId = (id) => {
 const HEADER_POPULATE = [
     { path: 'sourceWarehouse', select: 'name' },
     { path: 'destinationWarehouse', select: 'name' },
-    { path: 'vehicleLocation', select: 'code warehouse' },
+    { path: 'vehicle', select: 'plate brand model' },
+    { path: 'driverEmployee', select: 'firstName lastName dui' },
     { path: 'user', select: 'name email' },
 ];
 
@@ -33,6 +34,7 @@ const toDetailDomain = (doc) =>
         product: doc.product,
         sourceLocation: doc.sourceLocation,
         destinationLocation: doc.destinationLocation,
+        quantityRequested: doc.quantityRequested,
         quantityDispatched: doc.quantityDispatched,
         quantityReceived: doc.quantityReceived,
         unitCost: doc.unitCost,
@@ -47,10 +49,13 @@ const toDomain = (doc, details = []) =>
               transferCode: doc.transferCode,
               sourceWarehouse: doc.sourceWarehouse,
               destinationWarehouse: doc.destinationWarehouse,
-              vehicleLocation: doc.vehicleLocation,
+              vehicle: doc.vehicle,
+              driverEmployee: doc.driverEmployee,
               transferDate: doc.transferDate,
+              authorizedAt: doc.authorizedAt,
               dispatchedAt: doc.dispatchedAt,
               receivedAt: doc.receivedAt,
+              discrepancyResolvedAt: doc.discrepancyResolvedAt,
               status: doc.status,
               user: doc.user,
               notes: doc.notes,
@@ -101,7 +106,6 @@ export class MongoInventoryTransferRepository extends InventoryTransferRepositor
             transferCode: transfer.transferCode,
             sourceWarehouse: transfer.sourceWarehouse,
             destinationWarehouse: transfer.destinationWarehouse,
-            vehicleLocation: transfer.vehicleLocation,
             transferDate: transfer.transferDate,
             status: transfer.status,
             user: transfer.user,
@@ -115,7 +119,7 @@ export class MongoInventoryTransferRepository extends InventoryTransferRepositor
                 product: line.product,
                 sourceLocation: line.sourceLocation,
                 destinationLocation: line.destinationLocation,
-                quantityDispatched: line.quantityDispatched,
+                quantityRequested: line.quantityRequested,
                 unitCost: line.unitCost,
                 notes: line.notes,
             });
@@ -131,7 +135,32 @@ export class MongoInventoryTransferRepository extends InventoryTransferRepositor
         return toDomain(doc, details);
     }
 
-    async updateDetailReceived(detailId, quantityReceived) {
-        await InventoryTransferDetailModel.findByIdAndUpdate(detailId, { quantityReceived });
+    async updateDetailDispatched(detailId, quantityDispatched) {
+        await InventoryTransferDetailModel.findByIdAndUpdate(detailId, { quantityDispatched });
+    }
+
+    async incrementDetailReceived(detailId, delta) {
+        const doc = await InventoryTransferDetailModel.findByIdAndUpdate(
+            detailId,
+            { $inc: { quantityReceived: delta } },
+            { new: true },
+        );
+        return doc?.quantityReceived ?? 0;
+    }
+
+    async findActiveByVehicle(vehicleId, excludeTransferId) {
+        const filter = {
+            vehicle: vehicleId,
+            $or: [
+                { status: { $in: ACTIVE_VEHICLE_TRANSFER_STATUSES } },
+                // Discrepancia sin resolver: sigue bloqueando el vehículo. Una
+                // vez resuelta con 'write_off' queda discrepancyResolvedAt
+                // fijado y el vehículo vuelve a estar libre (ver dominio).
+                { status: 'with_discrepancy', discrepancyResolvedAt: { $exists: false } },
+            ],
+        };
+        if (excludeTransferId) filter._id = { $ne: excludeTransferId };
+        const doc = await InventoryTransferModel.findOne(filter).select('transferCode');
+        return doc ? { id: doc._id.toString(), transferCode: doc.transferCode } : null;
     }
 }

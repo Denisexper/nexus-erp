@@ -41,21 +41,6 @@ export class InventoryLotNotFoundForTransferError extends DomainError {
   }
 }
 
-// ERS 6.9.19: la mercancía en tránsito se asocia a una ubicación tipo
-// vehículo. Se exige siempre en esta fase (sin el atajo de traslado directo
-// entre ubicaciones de un mismo almacén, que queda fuera de alcance).
-export class VehicleLocationRequiredError extends DomainError {
-  constructor() {
-    super('Debes indicar la ubicación tipo vehículo que transportará la mercancía');
-  }
-}
-
-export class InvalidVehicleLocationError extends DomainError {
-  constructor() {
-    super('La ubicación indicada como vehículo no existe o no es de tipo vehículo');
-  }
-}
-
 export class SourceLocationNotFoundError extends DomainError {
   constructor() {
     super('Una de las ubicaciones de origen no existe o no pertenece al almacén de origen');
@@ -65,12 +50,6 @@ export class SourceLocationNotFoundError extends DomainError {
 export class DestinationLocationNotFoundError extends DomainError {
   constructor() {
     super('Una de las ubicaciones de destino no existe o no pertenece al almacén de destino');
-  }
-}
-
-export class DestinationLocationCannotBeVehicleError extends DomainError {
-  constructor() {
-    super('La ubicación de destino no puede ser de tipo vehículo');
   }
 }
 
@@ -94,6 +73,57 @@ export class InvalidTransferStatusTransitionError extends DomainError {
 
 export class InvalidReceivedQuantityError extends DomainError {
   constructor() {
-    super('La cantidad recibida no puede ser mayor que la despachada ni menor que cero');
+    super('La cantidad recibida no puede ser mayor que lo pendiente en el vehículo ni menor que cero');
+  }
+}
+
+// ERS v1.1 — Fase 3: el vehículo y el conductor se asignan al despachar, no
+// al crear el traslado (ver nota en AUTHORIZED del plan).
+export class VehicleRequiredForDispatchError extends DomainError {
+  constructor() {
+    super('Debes indicar el vehículo que hará el traslado');
+  }
+}
+
+export class DriverRequiredForDispatchError extends DomainError {
+  constructor() {
+    super('Debes indicar el conductor responsable del traslado');
+  }
+}
+
+export class VehicleNotFoundForTransferError extends DomainError {
+  constructor() {
+    super('El vehículo indicado no existe');
+  }
+}
+
+export class InactiveVehicleForTransferError extends DomainError {
+  constructor() {
+    super('El vehículo indicado está inactivo');
+  }
+}
+
+export class DriverNotFoundForTransferError extends DomainError {
+  constructor() {
+    super('El conductor indicado no existe');
+  }
+}
+
+export class InactiveDriverForTransferError extends DomainError {
+  constructor() {
+    super('El conductor indicado está inactivo');
+  }
+}
+
+// RN-INV-009: un vehículo no puede estar en dos traslados activos superpuestos.
+export class VehicleAlreadyInActiveTransferError extends DomainError {
+  constructor() {
+    super('El vehículo ya está asignado a otro traslado activo');
+  }
+}
+
+export class InvalidDispatchedQuantityError extends DomainError {
+  constructor() {
+    super('La cantidad despachada debe ser mayor que cero y no puede superar lo solicitado');
   }
 }
