@@ -55,9 +55,9 @@ const transferAudit = {
 // Módulo de Traslados de Inventario (ERS v1.1, cap. 6.9) — Fase 3: máquina de
 // estados ampliada y movimiento de dos tramos (RN-INV-008/009/019):
 // DRAFT -> AUTHORIZED -> IN_TRANSIT -> PARTIALLY_RECEIVED -> RECEIVED, con
-// las ramas WITH_DISCREPANCY y CANCELLED. Un solo permiso sigue cubriendo
-// todo el ciclo (las claves granulares del plan quedan para la Fase 4 de
-// RBAC — ver [[project_ers_v1.1_traslados_plan_session]]).
+// las ramas WITH_DISCREPANCY y CANCELLED. Fase 4: `inventory.transfer` queda
+// como permiso "paraguas" para listar/crear/cancelar; cada transición de
+// estado que el plan marcó como clave nueva tiene su propio permiso granular.
 const routes = [
     {
         method: 'GET',
@@ -86,7 +86,7 @@ const routes = [
     {
         method: 'PATCH',
         path: '/:id/authorize',
-        permission: 'inventory.transfer',
+        permission: 'inventory.transfer.authorize',
         description: 'Autorizar traslado (DRAFT -> AUTHORIZED)',
         handler: controller.authorize,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
@@ -94,7 +94,7 @@ const routes = [
     {
         method: 'PATCH',
         path: '/:id/dispatch',
-        permission: 'inventory.transfer',
+        permission: 'inventory.transfer.dispatch',
         description: 'Despachar traslado: asigna vehículo/conductor y escribe origen -> vehículo',
         handler: controller.dispatch,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
@@ -102,7 +102,7 @@ const routes = [
     {
         method: 'PATCH',
         path: '/:id/receive',
-        permission: 'inventory.transfer',
+        permission: 'inventory.transfer.receive',
         description: 'Recibir traslado (total o parcial): escribe vehículo -> destino',
         handler: controller.receive,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
@@ -110,7 +110,7 @@ const routes = [
     {
         method: 'PATCH',
         path: '/:id/incident',
-        permission: 'inventory.transfer',
+        permission: 'inventory.transfer.discrepancy',
         description: 'Reportar discrepancia en un traslado despachado',
         handler: controller.reportIncident,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]
@@ -118,7 +118,7 @@ const routes = [
     {
         method: 'PATCH',
         path: '/:id/resolve-incident',
-        permission: 'inventory.transfer',
+        permission: 'inventory.transfer.discrepancy',
         description: 'Resolver discrepancia de un traslado (reanudar o dar por perdida la mercancía pendiente)',
         handler: controller.resolveIncident,
         middlewares: [logAction({ ...transferAudit, action: 'update', resource: 'inventory_transfers', responseKey: 'inventoryTransfer' })]

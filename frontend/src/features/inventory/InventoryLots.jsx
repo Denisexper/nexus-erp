@@ -29,7 +29,7 @@ function InventoryLots() {
   const auth = useAuth();
   const navigate = useNavigate();
 
-  if (!auth.hasPermission("inventory.lots.view")) {
+  if (!auth.hasPermission("inventory.lots.view") && !auth.hasPermission("inventory.view")) {
     navigate("/dashboard");
     return null;
   }

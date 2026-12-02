@@ -13,18 +13,24 @@ export const discoverPermissions = (routeModules) => {
         }
     }
 
-    // Extraer permisos únicos
+    // Extraer permisos únicos. `route.permission` normalmente es un string,
+    // pero algunas rutas aceptan varios permisos alternativos (OR) y lo
+    // declaran como array — ambos casos se registran en el catálogo.
     const permissions = allRoutes
         .filter(route => route.permission)  // Solo rutas con permiso definido
-        .map(route => {
-            const [resource, action] = route.permission.split('.');
+        .flatMap(route => {
+            const codes = Array.isArray(route.permission) ? route.permission : [route.permission];
 
-            return {
-                code: route.permission,           // 'users.read'
-                resource: resource,                // 'users'
-                action: action,                    // 'read'
-                description: route.description || `${action} ${resource}`
-            };
+            return codes.map(code => {
+                const [resource, action] = code.split('.');
+
+                return {
+                    code,                               // 'users.read'
+                    resource: resource,                // 'users'
+                    action: action,                    // 'read'
+                    description: route.description || `${action} ${resource}`
+                };
+            });
         });
 
     // Eliminar duplicados (mismo code)

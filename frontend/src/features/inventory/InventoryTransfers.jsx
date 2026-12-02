@@ -237,51 +237,63 @@ function InventoryTransfers() {
                         <td class="px-6 py-4">
                           <div class="flex items-center justify-end gap-2">
                             <Show when={transfer.status === "draft"}>
-                              <button
-                                disabled={actionLoading()}
-                                onClick={() => authorize(transfer)}
-                                class="text-xs px-3 py-1.5 rounded-md border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-50"
-                              >
-                                Autorizar
-                              </button>
-                              <button
-                                disabled={actionLoading()}
-                                onClick={() => cancel(transfer)}
-                                class="text-xs px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
-                              >
-                                Cancelar
-                              </button>
+                              <Show when={auth.hasPermission("inventory.transfer.authorize")}>
+                                <button
+                                  disabled={actionLoading()}
+                                  onClick={() => authorize(transfer)}
+                                  class="text-xs px-3 py-1.5 rounded-md border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors disabled:opacity-50"
+                                >
+                                  Autorizar
+                                </button>
+                              </Show>
+                              <Show when={auth.hasPermission("inventory.transfer")}>
+                                <button
+                                  disabled={actionLoading()}
+                                  onClick={() => cancel(transfer)}
+                                  class="text-xs px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+                                >
+                                  Cancelar
+                                </button>
+                              </Show>
                             </Show>
                             <Show when={transfer.status === "authorized"}>
-                              <button
-                                onClick={() => openDispatch(transfer)}
-                                class="text-xs px-3 py-1.5 rounded-md border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
-                              >
-                                Despachar
-                              </button>
-                              <button
-                                disabled={actionLoading()}
-                                onClick={() => cancel(transfer)}
-                                class="text-xs px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
-                              >
-                                Cancelar
-                              </button>
+                              <Show when={auth.hasPermission("inventory.transfer.dispatch")}>
+                                <button
+                                  onClick={() => openDispatch(transfer)}
+                                  class="text-xs px-3 py-1.5 rounded-md border border-blue-200 dark:border-blue-500/30 text-blue-600 dark:text-blue-400 hover:bg-blue-50 dark:hover:bg-blue-500/10 transition-colors"
+                                >
+                                  Despachar
+                                </button>
+                              </Show>
+                              <Show when={auth.hasPermission("inventory.transfer")}>
+                                <button
+                                  disabled={actionLoading()}
+                                  onClick={() => cancel(transfer)}
+                                  class="text-xs px-3 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-800 transition-colors disabled:opacity-50"
+                                >
+                                  Cancelar
+                                </button>
+                              </Show>
                             </Show>
                             <Show when={["in_transit", "partially_received"].includes(transfer.status)}>
-                              <button
-                                onClick={() => openReceive(transfer)}
-                                class="text-xs px-3 py-1.5 rounded-md border border-green-200 dark:border-green-500/30 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 transition-colors"
-                              >
-                                Recibir
-                              </button>
-                              <button
-                                onClick={() => openIncident(transfer)}
-                                class="text-xs px-3 py-1.5 rounded-md border border-coral-200 dark:border-coral/30 text-coral-600 dark:text-coral hover:bg-coral-50 dark:hover:bg-coral/10 transition-colors"
-                              >
-                                Discrepancia
-                              </button>
+                              <Show when={auth.hasPermission("inventory.transfer.receive")}>
+                                <button
+                                  onClick={() => openReceive(transfer)}
+                                  class="text-xs px-3 py-1.5 rounded-md border border-green-200 dark:border-green-500/30 text-green-600 dark:text-green-400 hover:bg-green-50 dark:hover:bg-green-500/10 transition-colors"
+                                >
+                                  Recibir
+                                </button>
+                              </Show>
+                              <Show when={auth.hasPermission("inventory.transfer.discrepancy")}>
+                                <button
+                                  onClick={() => openIncident(transfer)}
+                                  class="text-xs px-3 py-1.5 rounded-md border border-coral-200 dark:border-coral/30 text-coral-600 dark:text-coral hover:bg-coral-50 dark:hover:bg-coral/10 transition-colors"
+                                >
+                                  Discrepancia
+                                </button>
+                              </Show>
                             </Show>
-                            <Show when={transfer.status === "with_discrepancy" && !transfer.discrepancyResolvedAt}>
+                            <Show when={transfer.status === "with_discrepancy" && !transfer.discrepancyResolvedAt && auth.hasPermission("inventory.transfer.discrepancy")}>
                               <button
                                 disabled={actionLoading()}
                                 onClick={() => resumeFromIncident(transfer)}

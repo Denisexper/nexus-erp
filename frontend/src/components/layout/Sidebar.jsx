@@ -196,11 +196,12 @@ function Sidebar() {
             carga manual que vivía en Almacenes). */}
         <Show when={
           auth.hasPermission('inventory.lots.view') ||
+          auth.hasPermission('inventory.view') ||
           auth.hasPermission('inventory.transfer') ||
           auth.hasPermission('inventory.kardex.view')
         }>
           <NavSection id="inventario" title="Inventario">
-            <Show when={auth.hasPermission('inventory.lots.view')}>
+            <Show when={auth.hasPermission('inventory.lots.view') || auth.hasPermission('inventory.view')}>
               <A href="/inventory/lots" class={navLinkClass('/inventory/lots')}>
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
                   <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
