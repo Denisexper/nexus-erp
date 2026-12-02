@@ -10,6 +10,7 @@ import TransferFormModal from "./TransferFormModal";
 import TransferDispatchModal from "./TransferDispatchModal";
 import TransferReceiveModal from "./TransferReceiveModal";
 import ReportIncidentModal from "./ReportIncidentModal";
+import TransferDetailModal from "./TransferDetailModal";
 
 // ERS v1.1 6.9.19: DRAFT -> AUTHORIZED -> IN_TRANSIT -> PARTIALLY_RECEIVED
 // -> RECEIVED, con las ramas WITH_DISCREPANCY y CANCELLED.
@@ -55,6 +56,7 @@ function InventoryTransfers() {
   const [showDispatchModal, setShowDispatchModal] = createSignal(false);
   const [showReceiveModal, setShowReceiveModal] = createSignal(false);
   const [showIncidentModal, setShowIncidentModal] = createSignal(false);
+  const [showDetailModal, setShowDetailModal] = createSignal(false);
   const [activeTransfer, setActiveTransfer] = createSignal(null);
   const [actionLoading, setActionLoading] = createSignal(false);
 
@@ -111,6 +113,11 @@ function InventoryTransfers() {
   const openIncident = (transfer) => {
     setActiveTransfer(transfer);
     setShowIncidentModal(true);
+  };
+
+  const openDetail = (transfer) => {
+    setActiveTransfer(transfer);
+    setShowDetailModal(true);
   };
 
   const handleReceived = () => {
@@ -236,6 +243,14 @@ function InventoryTransfers() {
                         </td>
                         <td class="px-6 py-4">
                           <div class="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => openDetail(transfer)}
+                              title="Ver detalle"
+                              class="text-xs px-2.5 py-1.5 rounded-md border border-gray-200 dark:border-gray-700 text-gray-600 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-500 transition-colors"
+                            >
+                              👁️
+                            </button>
                             <Show when={transfer.status === "draft"}>
                               <Show when={auth.hasPermission("inventory.transfer.authorize")}>
                                 <button
@@ -353,6 +368,13 @@ function InventoryTransfers() {
             transfer={activeTransfer()}
             onClose={() => setShowIncidentModal(false)}
             onSaved={handleIncidentReported}
+          />
+        </Show>
+
+        <Show when={showDetailModal()}>
+          <TransferDetailModal
+            transfer={activeTransfer()}
+            onClose={() => setShowDetailModal(false)}
           />
         </Show>
       </Layout>
