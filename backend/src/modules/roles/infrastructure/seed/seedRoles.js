@@ -75,6 +75,27 @@ export const seedRolesForCompany = async (companyId) => {
             description: 'Usuario estándar sin permisos especiales',
             permissions: [PERMISSIONS.DASHBOARD_VIEW],
             isSystem: true
+        },
+        {
+            // ERS v1.1, sección 4.6 — actor "Encargado de Logística": autoriza,
+            // despacha y recibe traslados de inventario entre sucursales y
+            // vehículos, sin necesitar el resto de permisos administrativos.
+            name: 'logistics',
+            displayName: 'Encargado de Logística',
+            description: 'Gestiona traslados de inventario: autoriza, despacha, recibe y resuelve discrepancias',
+            permissions: [
+                'inventory.transfer',
+                'inventory.transfer.authorize',
+                'inventory.transfer.dispatch',
+                'inventory.transfer.receive',
+                'inventory.transfer.discrepancy',
+                'inventory.view',
+                'inventory.kardex.view',
+                'vehicles.view',
+                'employees.view',
+                PERMISSIONS.DASHBOARD_VIEW
+            ],
+            isSystem: true
         }
     ];
 

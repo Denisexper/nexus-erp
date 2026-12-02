@@ -19,8 +19,10 @@ function LocationDetailModal(props) {
 
   const location = () => detail()?.data;
 
+  const canViewStock = () => auth.hasPermission("inventory.lots.view") || auth.hasPermission("inventory.view");
+
   const [stock] = createResource(
-    () => (auth.hasPermission("inventory.lots.view") ? props.location?._id : null),
+    () => (canViewStock() ? props.location?._id : null),
     (id) => inventoryApi.getLocationStock(id),
   );
 
@@ -43,7 +45,7 @@ function LocationDetailModal(props) {
         <DetailField label="Almacén" value={location()?.warehouse?.name} />
       </DetailSection>
 
-      <Show when={auth.hasPermission("inventory.lots.view")}>
+      <Show when={canViewStock()}>
         <DetailSection title="Contenido actual" divider>
           <Show when={stock.loading}>
             <p class="text-sm text-gray-500 dark:text-gray-400">Cargando...</p>

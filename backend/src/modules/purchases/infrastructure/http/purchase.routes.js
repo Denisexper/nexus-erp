@@ -92,9 +92,13 @@ const routes = [
         middlewares: [requireOwnCompanyPurchase]
     },
     {
+        // Fase 4 de ERS v1.1: `inventory.receive` es la clave formal de
+        // "confirmar ingreso de compra" que pide el plan de Traslados — se
+        // agrega como alternativa (OR) a `purchases.create`, que es la que
+        // ya venía gatillando esta acción.
         method: 'POST',
         path: '/',
-        permission: 'purchases.create',
+        permission: ['purchases.create', 'inventory.receive'],
         description: 'Registrar compra (recepción) contra una orden',
         handler: controller.create,
         middlewares: [logAction({ ...purchaseAudit, action: 'create', resource: 'purchases', responseKey: 'newPurchase' })]
@@ -110,9 +114,10 @@ const routes = [
 ];
 
 routes.forEach(route => {
+    const requiredPermissions = Array.isArray(route.permission) ? route.permission : [route.permission];
     const allMiddlewares = [
         authMiddleware,
-        checkPermission(route.permission),
+        checkPermission(...requiredPermissions),
         ...route.middlewares
     ];
 

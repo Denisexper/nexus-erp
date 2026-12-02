@@ -1,12 +1,13 @@
-# Guía de Pruebas — ERS v1.1, Traslados/Flota (Fases 1-3)
+# Guía de Pruebas — ERS v1.1, Traslados/Flota (Fases 1-4)
 
 Complementa a `docs/qa/GUIA_PRUEBAS.md` (que llega hasta ERS v0.8 y todavía
 dice que Traslados/Vehículos/Conductores están "fuera de alcance" — ya no es
 cierto). Esta guía cubre **solo** lo nuevo de ERS v1.1 cap. 6.9:
-Flota (Fase 1), Ubicaciones unificadas (Fase 2) y Traslados con máquina de
-estados ampliada y doble movimiento (Fase 3). Fases 4-7 del plan
-(`docs/PLAN-v1.1-traslados-vehiculos.md`) — permisos granulares, kardex en
-tránsito, QA final — todavía no están construidas.
+Flota (Fase 1), Ubicaciones unificadas (Fase 2), Traslados con máquina de
+estados ampliada y doble movimiento (Fase 3), y permisos granulares + rol
+"Encargado de Logística" (Fase 4). Fases 5-7 del plan
+(`docs/PLAN-v1.1-traslados-vehiculos.md`) — kardex/tránsito, vista de
+mercancía en tránsito, QA final — todavía no están construidas.
 
 Igual que la guía general: marca cada casilla a mano, y síguelas en orden —
 Traslados no se puede probar sin Flota, y Flota necesita al menos una
@@ -117,9 +118,26 @@ estaba recibido (eso duplicaría stock en el destino).
 - [ ] La Bitácora registra cada transición (crear/autorizar/despachar/recibir/discrepancia/resolver/cancelar) con el usuario y la fecha correctos.
 - [ ] Todo lo de esta guía se probó con al menos 2 productos/lotes distintos en el mismo traslado, no solo con uno — para descartar que algo funcione "por casualidad" con una sola línea.
 
+## 9. Fase 4 — Permisos granulares y rol "Encargado de Logística"
+
+El permiso único `inventory.transfer` ya no cubre autorizar/despachar/recibir/
+discrepancia — cada acción tiene su propia clave (`inventory.transfer.authorize`,
+`.dispatch`, `.receive`, `.discrepancy`). `inventory.transfer` sigue siendo el
+permiso "paraguas" de listar/crear/cancelar. También se agregaron
+`inventory.view` (lectura general de existencias, alternativa a
+`inventory.lots.view`) e `inventory.receive` (alternativa formal a
+`purchases.create` para registrar una recepción de compra).
+
+- [ ] Abrir **Roles** y confirmar que el catálogo de permisos muestra las 4 claves nuevas de Traslados bajo el recurso `inventory`, más `inventory.view` e `inventory.receive`.
+- [ ] Confirmar que el rol **Encargado de Logística** aparece ya creado (se siembra solo al reiniciar el backend) con: `inventory.transfer`, las 4 claves granulares, `inventory.view`, `inventory.kardex.view`, `vehicles.view`, `employees.view`.
+- [ ] Crear un usuario de prueba con el rol Encargado de Logística. Confirmar que ve el sidebar de Traslados/Lotes pero **no** ve Compras, Flota (CRUD), Roles ni Usuarios.
+- [ ] Con ese usuario: autorizar, despachar, recibir y reportar/resolver una discrepancia — las 4 acciones deben funcionar.
+- [ ] Editar el rol Encargado de Logística desde la UI y quitarle solo `inventory.transfer.dispatch`. Confirmar que el botón "Despachar" desaparece del listado para ese usuario y que, si se intenta igual por API, responde 403.
+- [ ] Confirmar que un usuario con el rol **admin** sigue pudiendo hacer las 4 acciones sin tocarle nada (se resincroniza solo con cada permiso nuevo).
+- [ ] En **Compras → Registrar recepción**: confirmar que un usuario con *solo* `inventory.receive` (sin `purchases.create`) puede registrar una recepción contra una orden aprobada.
+
 ---
 
-Pendiente explícitamente fuera de esta guía (Fases 4-7 del plan, todavía sin
-construir): permisos granulares por acción (`inventory.transfer.authorize`,
-`.dispatch`, `.receive`, `.discrepancy`), vista de "mercancía en tránsito"
-por vehículo/lote, y el rol real "Encargado de Logística".
+Pendiente explícitamente fuera de esta guía (Fases 5-7 del plan, todavía sin
+construir): kardex/consultas en tránsito por vehículo, vista de "mercancía en
+tránsito" en el frontend, y el pase final de QA manual de todo el bloque.

@@ -258,7 +258,7 @@ function PurchaseOrderDetailModal(props) {
               + Registrar gasto
             </button>
           </Show>
-          <Show when={RECEIVABLE_STATUSES.includes(order()?.status) && auth.hasPermission("purchases.create")}>
+          <Show when={RECEIVABLE_STATUSES.includes(order()?.status) && (auth.hasPermission("purchases.create") || auth.hasPermission("inventory.receive"))}>
             <button onClick={() => setShowReceiveModal(true)} class="text-xs px-3 py-1.5 rounded-md border border-mint-600/30 text-mint-700 dark:text-mint hover:bg-mint-600/10 transition-colors">
               📦 Registrar recepción
             </button>

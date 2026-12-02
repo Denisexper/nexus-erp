@@ -55,11 +55,16 @@ const movementAudit = {
 // (createPurchase.js), no hay endpoint para crearlo a mano — por eso no
 // existe un POST /lots acá. `inventory.lots.view`/`inventory.location.assign`
 // son los nombres de permiso que el propio ERS 6.9.17 sugiere.
+//
+// Fase 4 de ERS v1.1: `inventory.view` es la clave general de "lectura de
+// existencias" que pide el plan de Traslados — se agrega como alternativa
+// (OR) a `inventory.lots.view` en las lecturas de stock, para poder otorgar
+// un acceso de solo-ver sin dar el resto de permisos de `inventory.lots.*`.
 const routes = [
     {
         method: 'GET',
         path: '/lots',
-        permission: 'inventory.lots.view',
+        permission: ['inventory.lots.view', 'inventory.view'],
         description: 'Listar lotes de inventario',
         handler: controller.getAllLots,
         middlewares: []
@@ -67,7 +72,7 @@ const routes = [
     {
         method: 'GET',
         path: '/lots/:id',
-        permission: 'inventory.lots.view',
+        permission: ['inventory.lots.view', 'inventory.view'],
         description: 'Obtener un lote de inventario',
         handler: controller.getOneLot,
         middlewares: []
@@ -77,7 +82,7 @@ const routes = [
         // lote realmente tiene existencias, no todas las del almacén.
         method: 'GET',
         path: '/lots/:id/locations',
-        permission: 'inventory.lots.view',
+        permission: ['inventory.lots.view', 'inventory.view'],
         description: 'Ubicaciones donde un lote tiene existencias',
         handler: controller.getLotLocations,
         middlewares: []
@@ -86,7 +91,7 @@ const routes = [
         // Para el detalle de Ubicaciones, que hoy no muestra contenido.
         method: 'GET',
         path: '/locations/:id/stock',
-        permission: 'inventory.lots.view',
+        permission: ['inventory.lots.view', 'inventory.view'],
         description: 'Existencias (lote + producto + cantidad) de una ubicación',
         handler: controller.getLocationStock,
         middlewares: []
@@ -122,9 +127,10 @@ const routes = [
 ];
 
 routes.forEach(route => {
+    const requiredPermissions = Array.isArray(route.permission) ? route.permission : [route.permission];
     const allMiddlewares = [
         authMiddleware,
-        checkPermission(route.permission),
+        checkPermission(...requiredPermissions),
         ...route.middlewares
     ];
 

@@ -87,7 +87,7 @@ function Purchases() {
                 Mercancía realmente recibida contra órdenes de compra aprobadas
               </p>
             </div>
-            <Show when={auth.hasPermission("purchases.create")}>
+            <Show when={auth.hasPermission("purchases.create") || auth.hasPermission("inventory.receive")}>
               <button onClick={() => setShowCreateModal(true)} class="btn-primary">
                 + Registrar recepción
               </button>
