@@ -1,13 +1,13 @@
-# Guía de Pruebas — ERS v1.1, Traslados/Flota (Fases 1-5)
+# Guía de Pruebas — ERS v1.1, Traslados/Flota (Fases 1-6)
 
 Complementa a `docs/qa/GUIA_PRUEBAS.md` (que llega hasta ERS v0.8 y todavía
 dice que Traslados/Vehículos/Conductores están "fuera de alcance" — ya no es
 cierto). Esta guía cubre **solo** lo nuevo de ERS v1.1 cap. 6.9:
 Flota (Fase 1), Ubicaciones unificadas (Fase 2), Traslados con máquina de
 estados ampliada y doble movimiento (Fase 3), permisos granulares + rol
-"Encargado de Logística" (Fase 4), y Kardex/consultas en tránsito (Fase 5).
-Fases 6-7 del plan (`docs/PLAN-v1.1-traslados-vehiculos.md`) — rediseño del
-flujo de Traslados en pasos, QA final — todavía no están construidas.
+"Encargado de Logística" (Fase 4), Kardex/consultas en tránsito (Fase 5), y
+el Detalle con stepper de Traslados (Fase 6). Solo queda la Fase 7 del plan
+(`docs/PLAN-v1.1-traslados-vehiculos.md`) — QA final — todavía sin hacer.
 
 Igual que la guía general: marca cada casilla a mano, y síguelas en orden —
 Traslados no se puede probar sin Flota, y Flota necesita al menos una
@@ -157,9 +157,22 @@ permiso "paraguas" de listar/crear/cancelar. También se agregaron
 > reconciliación para datos reales, vale la pena que decidas si limpiar ese
 > lote de prueba o investigarlo más a fondo.
 
+## 11. Fase 6 — Detalle con stepper de Traslados
+
+- [ ] Abrir el 👁️ Detalle de un traslado en `Borrador`. Confirmar que el stepper muestra "Crear" en verde (hecho) y "Autorizar" resaltado en azul (paso actual), con "Despachar"/"Recibir" en gris.
+- [ ] Autorizarlo y volver a abrir el Detalle: "Autorizar" pasa a verde, "Despachar" queda resaltado.
+- [ ] Despacharlo y volver a abrir: "Despachar" pasa a verde, "Recibir" queda resaltado. Confirmar que ya aparecen vehículo y conductor en "Información general", y la fecha de despacho en "Fechas de cada paso".
+- [ ] Recibirlo parcialmente: el paso "Recibir" se pinta ámbar en vez de verde/azul (ni hecho ni pendiente, a medias). Recibirlo por completo: pasa a verde.
+- [ ] Provocar una discrepancia: el paso "Recibir" se pinta coral y aparece el aviso "tiene una discrepancia sin resolver" arriba del stepper. Resolverla con "dar por perdida": el aviso cambia a "ya resuelta".
+- [ ] Cancelar un traslado en `Borrador` y abrir su Detalle: aparece el aviso gris de cancelado, con el stepper mostrando solo "Crear" en verde (nunca llegó a autorizarse).
+- [ ] Confirmar que las líneas del traslado (sección inferior) muestran producto, lote, ubicación origen→destino, y las 3 cantidades (solicitado/despachado/recibido) correctas en cualquier estado.
+- [ ] El botón 👁️ debe estar visible para cualquiera con acceso a la página (no depende de un permiso granular aparte — es solo lectura de lo que `inventory.transfer` ya permite ver en la lista).
+
+**No verificado en navegador todavía** (ver nota de cabecera de este
+archivo) — el build de producción pasó limpio pero nadie lo abrió en Chrome
+todavía. Confirmar los 8 puntos de arriba es justo lo que falta.
+
 ---
 
-Pendiente explícitamente fuera de esta guía (Fases 6-7 del plan, todavía sin
-construir): rediseño del flujo de Traslados en pasos (crear → autorizar →
-despachar → recibir/discrepancia) y el pase final de QA manual de todo el
-bloque.
+Pendiente explícitamente fuera de esta guía (Fase 7 del plan, todavía sin
+hacer): el pase final de QA manual de todo el bloque v1.1.
