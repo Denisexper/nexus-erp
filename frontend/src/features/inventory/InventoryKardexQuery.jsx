@@ -3,6 +3,7 @@ import { useNavigate } from "@solidjs/router";
 import { inventoryApi } from "../../services/inventory.api";
 import { productsApi } from "../../services/products.api";
 import { warehousesApi } from "../../services/warehouses.api";
+import { vehiclesApi } from "../../services/vehicles.api";
 import { useAuth } from "../../context/AuthContext";
 import ProtectedRoute from "../../components/ProtectedRoute";
 import Layout from "../../components/layout/Layout";
@@ -45,6 +46,7 @@ function InventoryKardexQuery() {
   const [productFilter, setProductFilter] = createSignal("");
   const [productFilterLabel, setProductFilterLabel] = createSignal("");
   const [warehouseFilter, setWarehouseFilter] = createSignal("");
+  const [vehicleFilter, setVehicleFilter] = createSignal("");
   const [movementTypeFilter, setMovementTypeFilter] = createSignal("");
   const [dateFrom, setDateFrom] = createSignal("");
   const [dateTo, setDateTo] = createSignal("");
@@ -52,6 +54,7 @@ function InventoryKardexQuery() {
   const [selectedMovement, setSelectedMovement] = createSignal(null);
 
   const [warehouses] = createResource(() => warehousesApi.getAll({ isActive: true, limit: 1000 }));
+  const [vehicles] = createResource(() => vehiclesApi.getAll({ isActive: true, limit: 1000 }));
 
   const [movements] = createResource(
     () => ({ ...appliedFilters(), page: currentPage(), limit: limit() }),
@@ -62,6 +65,7 @@ function InventoryKardexQuery() {
     const filters = {};
     if (productFilter()) filters.product = productFilter();
     if (warehouseFilter()) filters.warehouse = warehouseFilter();
+    if (vehicleFilter()) filters.vehicle = vehicleFilter();
     if (movementTypeFilter()) filters.movementType = movementTypeFilter();
     if (dateFrom()) filters.dateFrom = dateFrom();
     if (dateTo()) filters.dateTo = dateTo();
@@ -73,6 +77,7 @@ function InventoryKardexQuery() {
     setProductFilter("");
     setProductFilterLabel("");
     setWarehouseFilter("");
+    setVehicleFilter("");
     setMovementTypeFilter("");
     setDateFrom("");
     setDateTo("");
@@ -117,6 +122,11 @@ function InventoryKardexQuery() {
               <select class="input-field" value={warehouseFilter()} onChange={(e) => setWarehouseFilter(e.target.value)}>
                 <option value="">Todos los almacenes</option>
                 <For each={warehouses()?.data}>{(w) => <option value={w._id}>{w.name}</option>}</For>
+              </select>
+
+              <select class="input-field" value={vehicleFilter()} onChange={(e) => setVehicleFilter(e.target.value)}>
+                <option value="">Todos los vehículos (en tránsito)</option>
+                <For each={vehicles()?.data}>{(v) => <option value={v._id}>{v.plate} · {v.brand} {v.model}</option>}</For>
               </select>
 
               <select class="input-field" value={movementTypeFilter()} onChange={(e) => setMovementTypeFilter(e.target.value)}>
@@ -197,7 +207,12 @@ function InventoryKardexQuery() {
                           {movement.inventoryLot?.lotCode || "-"}
                         </td>
                         <td class="px-6 py-4 text-sm text-gray-700 dark:text-gray-300">
-                          {movement.warehouse?.name || "-"} / {movement.location?.code || "-"}
+                          <Show
+                            when={movement.vehicle}
+                            fallback={<>{movement.warehouse?.name || "-"} / {movement.location?.code || "-"}</>}
+                          >
+                            <span class="text-blue-600 dark:text-blue-400">En tránsito</span> · {movement.vehicle?.plate}
+                          </Show>
                         </td>
                         <td class="px-6 py-4">
                           <span class={`text-xs px-2 py-1 rounded-md ${MOVEMENT_TYPE_BADGE_CLASS[movement.movementType]}`}>

@@ -40,7 +40,10 @@ function InventoryMovementDetailModal(props) {
         <DetailField label="Código interno" value={movement()?.product?.internalCode} />
         <DetailField label="Lote" value={movement()?.inventoryLot?.lotCode} />
         <DetailField label="Almacén" value={movement()?.warehouse?.name} />
-        <DetailField label="Ubicación" value={movement()?.location?.code} />
+        <DetailField
+          label="Ubicación"
+          value={movement()?.vehicle ? `En tránsito · ${movement().vehicle.plate}` : movement()?.location?.code}
+        />
         <DetailField label="Usuario" value={movement()?.user?.name} />
       </DetailSection>
 

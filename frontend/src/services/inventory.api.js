@@ -36,4 +36,12 @@ export const inventoryApi = {
   getLocationStock(id) {
     return http.request(`/inventory/locations/${id}/stock`);
   },
+
+  getVehicleStock(id) {
+    return http.request(`/inventory/vehicles/${id}/stock`);
+  },
+
+  getCostAverages() {
+    return http.request(`/inventory/cost-averages`);
+  },
 };

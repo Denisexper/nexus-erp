@@ -10,6 +10,7 @@ import {
   InvalidAdjustmentQuantityError,
   InsufficientQuantityForAdjustmentError,
   AdjustmentReasonRequiredError,
+  VehicleNotFoundForInventoryError,
 } from '../../domain/errors.js';
 
 const BAD_REQUEST_ERRORS = [
@@ -23,6 +24,7 @@ const BAD_REQUEST_ERRORS = [
   InvalidAdjustmentQuantityError,
   InsufficientQuantityForAdjustmentError,
   AdjustmentReasonRequiredError,
+  VehicleNotFoundForInventoryError,
 ];
 
 const NOT_FOUND_ERRORS = [InventoryLotNotFoundError];
@@ -34,6 +36,7 @@ const toMovementDTO = (movement) => ({
   inventoryLot: movement.inventoryLot,
   warehouse: movement.warehouse,
   location: movement.location,
+  vehicle: movement.vehicle,
   movementType: movement.movementType,
   movementDate: movement.movementDate,
   quantityIn: movement.quantityIn,
@@ -71,6 +74,8 @@ export class InventoryController {
     registerInventoryAdjustment,
     getLotLocationDetails,
     getLocationStockDetail,
+    getVehicleStockDetail,
+    listCostAverages,
   }) {
     this.listInventoryLotsUseCase = listInventoryLots;
     this.getInventoryLotByIdUseCase = getInventoryLotById;
@@ -79,6 +84,8 @@ export class InventoryController {
     this.registerInventoryAdjustmentUseCase = registerInventoryAdjustment;
     this.getLotLocationDetailsUseCase = getLotLocationDetails;
     this.getLocationStockDetailUseCase = getLocationStockDetail;
+    this.getVehicleStockDetailUseCase = getVehicleStockDetail;
+    this.listCostAveragesUseCase = listCostAverages;
   }
 
   #handleError(res, error, fallbackMsj) {
@@ -159,10 +166,11 @@ export class InventoryController {
 
   getAllMovements = async (req, res) => {
     try {
-      const { location, product, inventoryLot, warehouse, movementType, dateFrom, dateTo, page = 1, limit = 20 } = req.query;
+      const { location, vehicle, product, inventoryLot, warehouse, movementType, dateFrom, dateTo, page = 1, limit = 20 } = req.query;
       const result = await this.listMovementsUseCase.execute({
         companyId: req.user.companyId,
         location,
+        vehicle,
         product,
         inventoryLot,
         warehouse,
@@ -219,6 +227,35 @@ export class InventoryController {
       });
     } catch (error) {
       this.#handleError(res, error, 'Error obteniendo las existencias de la ubicación');
+    }
+  };
+
+  getVehicleStock = async (req, res) => {
+    try {
+      const details = await this.getVehicleStockDetailUseCase.execute(req.params.id, req.user.companyId);
+      res.status(200).json({
+        msj: details.length === 0 ? 'este vehículo no tiene mercancía en tránsito' : 'Mercancía en tránsito del vehículo obtenida correctamente',
+        data: details.map((d) => ({
+          inventoryLot: { _id: d.inventoryLot?._id, lotCode: d.inventoryLot?.lotCode },
+          product: d.inventoryLot?.product,
+          quantity: d.quantity,
+        })),
+      });
+    } catch (error) {
+      this.#handleError(res, error, 'Error obteniendo la mercancía en tránsito del vehículo');
+    }
+  };
+
+  getCostAverages = async (req, res) => {
+    try {
+      const data = await this.listCostAveragesUseCase.execute(req.user.companyId);
+      res.status(200).json({
+        msj: data.length === 0 ? 'no hay valoración de inventario todavía' : 'Valoración de inventario obtenida correctamente',
+        unreconciled: data.filter((d) => !d.reconciled).length,
+        data,
+      });
+    } catch (error) {
+      this.#handleError(res, error, 'Error obteniendo la valoración de inventario');
     }
   };
 }

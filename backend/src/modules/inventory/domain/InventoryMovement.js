@@ -14,6 +14,7 @@ export class InventoryMovement {
     inventoryLot,
     warehouse,
     location,
+    vehicle,
     movementType,
     movementDate,
     quantityIn = 0,
@@ -30,6 +31,10 @@ export class InventoryMovement {
     this.inventoryLot = inventoryLot;
     this.warehouse = warehouse;
     this.location = location;
+    // ERS v1.1 — Fase 5: cuando el movimiento ocurre en la ubicación de
+    // tránsito de un vehículo (no en un Location físico), `location` queda
+    // null y `vehicle` lleva el dato — nunca ambos a la vez.
+    this.vehicle = vehicle ?? null;
     this.movementType = movementType;
     this.movementDate = movementDate;
     this.quantityIn = quantityIn;
