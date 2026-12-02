@@ -47,6 +47,13 @@ export class InactiveLocationForInventoryError extends DomainError {
   }
 }
 
+// ERS v1.1 — Fase 5: consulta de mercancía en tránsito por vehículo.
+export class VehicleNotFoundForInventoryError extends DomainError {
+  constructor() {
+    super('El vehículo indicado no existe');
+  }
+}
+
 // Las ubicaciones tipo "vehículo" son solo un punto de tránsito para
 // traslados (ERS 6.9.19) — no son un destino válido para la primera
 // colocación de un lote recién recibido.

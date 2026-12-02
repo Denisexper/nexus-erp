@@ -1,13 +1,13 @@
-# Guía de Pruebas — ERS v1.1, Traslados/Flota (Fases 1-4)
+# Guía de Pruebas — ERS v1.1, Traslados/Flota (Fases 1-5)
 
 Complementa a `docs/qa/GUIA_PRUEBAS.md` (que llega hasta ERS v0.8 y todavía
 dice que Traslados/Vehículos/Conductores están "fuera de alcance" — ya no es
 cierto). Esta guía cubre **solo** lo nuevo de ERS v1.1 cap. 6.9:
 Flota (Fase 1), Ubicaciones unificadas (Fase 2), Traslados con máquina de
-estados ampliada y doble movimiento (Fase 3), y permisos granulares + rol
-"Encargado de Logística" (Fase 4). Fases 5-7 del plan
-(`docs/PLAN-v1.1-traslados-vehiculos.md`) — kardex/tránsito, vista de
-mercancía en tránsito, QA final — todavía no están construidas.
+estados ampliada y doble movimiento (Fase 3), permisos granulares + rol
+"Encargado de Logística" (Fase 4), y Kardex/consultas en tránsito (Fase 5).
+Fases 6-7 del plan (`docs/PLAN-v1.1-traslados-vehiculos.md`) — rediseño del
+flujo de Traslados en pasos, QA final — todavía no están construidas.
 
 Igual que la guía general: marca cada casilla a mano, y síguelas en orden —
 Traslados no se puede probar sin Flota, y Flota necesita al menos una
@@ -136,8 +136,30 @@ permiso "paraguas" de listar/crear/cancelar. También se agregaron
 - [ ] Confirmar que un usuario con el rol **admin** sigue pudiendo hacer las 4 acciones sin tocarle nada (se resincroniza solo con cada permiso nuevo).
 - [ ] En **Compras → Registrar recepción**: confirmar que un usuario con *solo* `inventory.receive` (sin `purchases.create`) puede registrar una recepción contra una orden aprobada.
 
+## 10. Fase 5 — Kardex y mercancía en tránsito
+
+- [ ] Despachar un traslado (queda `En tránsito`/`Recibido parcial`). Abrir el detalle (👁️) del vehículo asignado en **Flota → Vehículos** y confirmar que la sección "Mercancía en tránsito" muestra el lote, producto y cantidad que todavía está en el vehículo.
+- [ ] Recibir ese traslado por completo. Confirmar que la sección "Mercancía en tránsito" del vehículo queda vacía.
+- [ ] En **Kardex**, usar el nuevo filtro de vehículo (mientras el traslado anterior sigue en tránsito) y confirmar que muestra los 2 movimientos del despacho (origen OUT, vehículo IN) con la columna de ubicación en azul como "En tránsito · <placa>".
+- [ ] Confirmar que filtrar el Kardex por el almacén de destino (sin filtro de vehículo) **no** incluye esos movimientos de tránsito — siguen apareciendo solo al filtrar por vehículo, nunca mezclados con la vista por almacén.
+- [ ] Un usuario con el rol Encargado de Logística debe poder ver "Mercancía en tránsito" del vehículo (tiene `inventory.transit.view`); un usuario sin ese permiso no debe ver la sección (ni el filtro le sirve de nada, aunque lo use, por diseño el resto del Kardex sigue abierto con `inventory.kardex.view`).
+- [ ] Probar `GET /inventory/cost-averages` (todavía sin pantalla propia — es solo API por ahora) con un usuario admin: debe devolver costo promedio, cantidad y valor por producto, más `reconciled`/`actualQuantity` por fila.
+
+> **Hallazgo real durante esta fase, no corregido todavía:** al correr la
+> reconciliación contra los datos reales de `qa-distribuciones`, el producto
+> "Mackbook" (TEST-2026) salió `reconciled: false` — `inventory_cost_averages`
+> dice 12 unidades, pero la suma real de `inventory_location_details` da 16,
+> y el propio Kardex de ese lote (sumando sus movimientos) da 15. Los tres
+> números no coinciden entre sí. Todos los movimientos involucrados están
+> fechados 2026-11-01, el mismo día de la sesión de Fase 2 (unificación de
+> ubicaciones) — todo apunta a datos de prueba de esa sesión que quedaron a
+> medio limpiar, no a un bug de esta fase. Antes de confiar en la
+> reconciliación para datos reales, vale la pena que decidas si limpiar ese
+> lote de prueba o investigarlo más a fondo.
+
 ---
 
-Pendiente explícitamente fuera de esta guía (Fases 5-7 del plan, todavía sin
-construir): kardex/consultas en tránsito por vehículo, vista de "mercancía en
-tránsito" en el frontend, y el pase final de QA manual de todo el bloque.
+Pendiente explícitamente fuera de esta guía (Fases 6-7 del plan, todavía sin
+construir): rediseño del flujo de Traslados en pasos (crear → autorizar →
+despachar → recibir/discrepancia) y el pase final de QA manual de todo el
+bloque.

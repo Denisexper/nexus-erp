@@ -5,6 +5,8 @@ import { logAction } from '#modules/logs/infrastructure/audit/logAction.middlewa
 import { MongoLocationRepository } from '#modules/locations/infrastructure/persistence/MongoLocationRepository.js';
 import { MongoWarehouseRepository } from '#modules/warehouses/infrastructure/persistence/MongoWarehouseRepository.js';
 import { MongoBranchRepository } from '#modules/branches/infrastructure/persistence/MongoBranchRepository.js';
+import { MongoEmployeeRepository } from '#modules/employees/infrastructure/persistence/MongoEmployeeRepository.js';
+import { MongoVehicleRepository } from '#modules/vehicles/infrastructure/persistence/MongoVehicleRepository.js';
 
 import { InventoryLotModel } from '../persistence/inventoryLotMongooseModel.js';
 import { InventoryMovementModel } from '../persistence/inventoryMovementMongooseModel.js';
@@ -16,6 +18,8 @@ import { ListMovementsUseCase } from '../../application/use-cases/listMovements.
 import { RegisterInventoryAdjustmentUseCase } from '../../application/use-cases/registerInventoryAdjustment.js';
 import { GetLotLocationDetailsUseCase } from '../../application/use-cases/getLotLocationDetails.js';
 import { GetLocationStockDetailUseCase } from '../../application/use-cases/getLocationStockDetail.js';
+import { GetVehicleStockDetailUseCase } from '../../application/use-cases/getVehicleStockDetail.js';
+import { ListCostAveragesUseCase } from '../../application/use-cases/listCostAverages.js';
 import { InventoryController } from './inventory.controller.js';
 
 // --- Composition root ---
@@ -23,15 +27,19 @@ const inventoryRepository = new MongoInventoryRepository();
 const locationRepository = new MongoLocationRepository();
 const warehouseRepository = new MongoWarehouseRepository();
 const branchRepository = new MongoBranchRepository();
+const employeeRepository = new MongoEmployeeRepository();
+const vehicleRepository = new MongoVehicleRepository();
 
 const controller = new InventoryController({
     listInventoryLots: new ListInventoryLotsUseCase(inventoryRepository),
     getInventoryLotById: new GetInventoryLotByIdUseCase(inventoryRepository),
     assignLotToLocation: new AssignLotToLocationUseCase(inventoryRepository, locationRepository, branchRepository, warehouseRepository),
-    listMovements: new ListMovementsUseCase(inventoryRepository, branchRepository, warehouseRepository, locationRepository),
+    listMovements: new ListMovementsUseCase(inventoryRepository, branchRepository, warehouseRepository, locationRepository, employeeRepository, vehicleRepository),
     registerInventoryAdjustment: new RegisterInventoryAdjustmentUseCase(inventoryRepository, locationRepository, branchRepository, warehouseRepository),
     getLotLocationDetails: new GetLotLocationDetailsUseCase(inventoryRepository),
     getLocationStockDetail: new GetLocationStockDetailUseCase(inventoryRepository, locationRepository, branchRepository, warehouseRepository),
+    getVehicleStockDetail: new GetVehicleStockDetailUseCase(inventoryRepository, vehicleRepository, branchRepository, employeeRepository),
+    listCostAverages: new ListCostAveragesUseCase(inventoryRepository),
 });
 
 const router = Router();
@@ -123,6 +131,29 @@ const routes = [
         description: 'Registrar ajuste o devolución manual sobre un lote',
         handler: controller.adjustLot,
         middlewares: [logAction({ ...movementAudit, action: 'create', resource: 'inventory_movements', responseKey: 'newInventoryMovement' })]
+    },
+    {
+        // Fase 5 de ERS v1.1 (Traslados/Flota): mercancía en tránsito de un
+        // vehículo — equivalente a GET /locations/:id/stock pero sobre la
+        // ubicación de vehículo. Le da ruta real al permiso que la Fase 4
+        // había dejado pendiente (ver [[project_ers_v1.1_traslados_plan_session]]).
+        method: 'GET',
+        path: '/vehicles/:id/stock',
+        permission: 'inventory.transit.view',
+        description: 'Mercancía en tránsito de un vehículo (lote + producto + cantidad)',
+        handler: controller.getVehicleStock,
+        middlewares: []
+    },
+    {
+        // Fase 5 de ERS v1.1: costo promedio vigente y valor de inventario
+        // por producto (ERS 6.9.16), con el chequeo de consistencia de
+        // RN-INV-018 ya resuelto en la respuesta (`reconciled`/`actualQuantity`).
+        method: 'GET',
+        path: '/cost-averages',
+        permission: 'inventory.cost.view',
+        description: 'Costo promedio y valor de inventario vigente por producto',
+        handler: controller.getCostAverages,
+        middlewares: []
     }
 ];
 

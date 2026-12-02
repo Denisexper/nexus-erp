@@ -91,6 +91,7 @@ export const seedRolesForCompany = async (companyId) => {
                 'inventory.transfer.discrepancy',
                 'inventory.view',
                 'inventory.kardex.view',
+                'inventory.transit.view',
                 'vehicles.view',
                 'employees.view',
                 PERMISSIONS.DASHBOARD_VIEW

@@ -39,6 +39,17 @@ async function resolveInventoryLocationIdForRead(locationId) {
     return doc?._id ?? null;
 }
 
+// ERS v1.1 — Fase 5: equivalente de lectura de resolveVehicleInventoryLocationIdForWrite,
+// sin upsert — un vehículo que nunca se despachó no tiene VehicleLocation ni
+// InventoryLocation todavía, y una consulta no debe crear ninguno de los dos.
+async function resolveVehicleInventoryLocationIdForRead(vehicleId) {
+    const vehicleLocation = await VehicleLocationModel.findOne({ vehicle: vehicleId }).select('_id');
+    if (!vehicleLocation) return null;
+
+    const doc = await InventoryLocationModel.findOne({ vehicleLocation: vehicleLocation._id }).select('_id');
+    return doc?._id ?? null;
+}
+
 // ERS v1.1 — Fase 3: igual idea que resolveInventoryLocationIdForWrite, pero
 // para un vehículo en vez de un Location. Un vehículo no tiene VehicleLocation
 // hasta su primer despacho — se crea perezosamente acá (decisión de alcance:
@@ -66,7 +77,13 @@ const MOVEMENT_POPULATE = [
     { path: 'product', select: 'name internalCode sku' },
     { path: 'inventoryLot', select: 'lotCode' },
     { path: 'warehouse', select: 'name' },
-    { path: 'inventoryLocation', populate: { path: 'location', select: 'code' } },
+    {
+        path: 'inventoryLocation',
+        populate: [
+            { path: 'location', select: 'code' },
+            { path: 'vehicleLocation', populate: { path: 'vehicle', select: 'plate brand model' } },
+        ],
+    },
     { path: 'user', select: 'name email' },
 ];
 
@@ -78,6 +95,7 @@ const toMovementDomain = (doc) =>
               inventoryLot: doc.inventoryLot,
               warehouse: doc.warehouse,
               location: doc.inventoryLocation?.location ?? null,
+              vehicle: doc.inventoryLocation?.vehicleLocation?.vehicle ?? null,
               movementType: doc.movementType,
               movementDate: doc.movementDate,
               quantityIn: doc.quantityIn,
@@ -108,6 +126,21 @@ const toLotDomain = (doc) =>
               createdAt: doc.createdAt,
           })
         : null;
+
+// Compartido por findLotDetailsByLocation/findLotDetailsByVehicle: ambas
+// consultan el mismo saldo (InventoryLocationDetail), solo cambia cómo se
+// resuelve el InventoryLocation de entrada (storage vs. vehículo).
+async function findLotDetailsForInventoryLocation(inventoryLocationId) {
+    if (!inventoryLocationId) return [];
+
+    const docs = await InventoryLocationDetailModel.find({ inventoryLocation: inventoryLocationId, quantity: { $gt: 0 } })
+        .populate({
+            path: 'inventoryLot',
+            select: 'lotCode product',
+            populate: { path: 'product', select: 'name internalCode' },
+        });
+    return docs.map((d) => ({ inventoryLot: d.inventoryLot, quantity: d.quantity }));
+}
 
 export class MongoInventoryRepository extends InventoryRepository {
     async findLots({ company, status, product, page = 1, limit = 10 } = {}) {
@@ -274,15 +307,16 @@ export class MongoInventoryRepository extends InventoryRepository {
 
     async findLotDetailsByLocation(locationId) {
         const inventoryLocationId = await resolveInventoryLocationIdForRead(locationId);
-        if (!inventoryLocationId) return [];
+        return findLotDetailsForInventoryLocation(inventoryLocationId);
+    }
 
-        const docs = await InventoryLocationDetailModel.find({ inventoryLocation: inventoryLocationId, quantity: { $gt: 0 } })
-            .populate({
-                path: 'inventoryLot',
-                select: 'lotCode product',
-                populate: { path: 'product', select: 'name internalCode' },
-            });
-        return docs.map((d) => ({ inventoryLot: d.inventoryLot, quantity: d.quantity }));
+    // ERS v1.1 — Fase 5: mercancía en tránsito de un vehículo — mismo saldo
+    // real que findLotDetailsByLocation, solo que resuelto sobre la
+    // ubicación de vehículo en vez de una física (ERS 6.9.22: visible por
+    // vehículo y lote, sin considerarse disponible en destino).
+    async findLotDetailsByVehicle(vehicleId) {
+        const inventoryLocationId = await resolveVehicleInventoryLocationIdForRead(vehicleId);
+        return findLotDetailsForInventoryLocation(inventoryLocationId);
     }
 
     // Punto de entrada público para que inventory-transfers resuelva, antes
@@ -370,9 +404,15 @@ export class MongoInventoryRepository extends InventoryRepository {
         }
     }
 
-    async findMovements({ location, product, inventoryLot, warehouse, movementType, dateFrom, dateTo, page = 1, limit = 20 } = {}) {
+    async findMovements({ location, vehicle, product, inventoryLot, warehouse, movementType, dateFrom, dateTo, page = 1, limit = 20 } = {}) {
         const filter = {};
-        if (location) {
+        // ERS v1.1 — Fase 5: `vehicle` y `location` son mutuamente excluyentes
+        // (mercancía en tránsito vs. en un almacén) — nunca se combinan en el
+        // mismo query, y `vehicle` manda cuando viene presente.
+        if (vehicle) {
+            const inventoryLocationId = await resolveVehicleInventoryLocationIdForRead(vehicle);
+            filter.inventoryLocation = inventoryLocationId ?? new mongoose.Types.ObjectId();
+        } else if (location) {
             const inventoryLocationId = await resolveInventoryLocationIdForRead(location);
             // Si nunca se creó un InventoryLocation para esta Location, nunca
             // hubo movimientos ahí: devolver vacío en vez de caer a "sin filtro".
@@ -468,5 +508,50 @@ export class MongoInventoryRepository extends InventoryRepository {
         } finally {
             await session.endSession();
         }
+    }
+
+    // ERS v1.1 6.9.16/RN-INV-018 — Fase 5: consulta de costo promedio vigente
+    // y valor total del inventario por producto, con un chequeo de
+    // consistencia al vuelo: la suma de inventory_location_details por
+    // producto (todas sus ubicaciones, almacén o vehículo) debe conciliar
+    // con la cantidad guardada en inventory_cost_averages. Nunca existió una
+    // lectura de este catálogo hasta ahora — solo se escribía.
+    async findCostAveragesWithReconciliation(companyId) {
+        const averages = await InventoryCostAverageModel
+            .find({ company: companyId })
+            .populate({ path: 'product', select: 'name internalCode sku' });
+
+        const actualsByProduct = await InventoryLotModel.aggregate([
+            { $match: { company: new mongoose.Types.ObjectId(companyId) } },
+            {
+                $lookup: {
+                    from: InventoryLocationDetailModel.collection.name,
+                    localField: '_id',
+                    foreignField: 'inventoryLot',
+                    as: 'details',
+                },
+            },
+            { $unwind: { path: '$details', preserveNullAndEmptyArrays: true } },
+            { $group: { _id: '$product', actualQuantity: { $sum: { $ifNull: ['$details.quantity', 0] } } } },
+        ]);
+        const actualQuantityByProduct = new Map(
+            actualsByProduct.map((a) => [a._id.toString(), a.actualQuantity]),
+        );
+
+        return averages.map((doc) => {
+            const actualQuantity = round2(actualQuantityByProduct.get(doc.product?._id?.toString()) ?? 0);
+            const storedQuantity = round2(doc.quantityOnHand);
+
+            return {
+                product: doc.product,
+                quantityOnHand: doc.quantityOnHand,
+                averageUnitCost: doc.averageUnitCost,
+                inventoryValue: doc.inventoryValue,
+                actualQuantity,
+                // Tolerancia por redondeo flotante, no por drift real.
+                reconciled: Math.abs(actualQuantity - storedQuantity) < 0.01,
+                updatedAt: doc.updatedAt,
+            };
+        });
     }
 }

@@ -1,5 +1,7 @@
-import { createResource } from "solid-js";
+import { createResource, Show, For } from "solid-js";
 import { vehiclesApi } from "../../services/vehicles.api";
+import { inventoryApi } from "../../services/inventory.api";
+import { useAuth } from "../../context/AuthContext";
 import {
   DetailModal,
   DetailSection,
@@ -8,12 +10,21 @@ import {
 } from "../../components/DetailModal";
 
 function VehicleDetailModal(props) {
+  const auth = useAuth();
+
   const [detail] = createResource(
     () => props.vehicle?._id,
     (id) => vehiclesApi.getById(id),
   );
 
   const vehicle = () => detail()?.data;
+
+  const canViewTransit = () => auth.hasPermission("inventory.transit.view");
+
+  const [transitStock] = createResource(
+    () => (canViewTransit() ? props.vehicle?._id : null),
+    (id) => inventoryApi.getVehicleStock(id),
+  );
 
   return (
     <DetailModal
@@ -43,6 +54,33 @@ function VehicleDetailModal(props) {
         />
         <DetailField label="DUI del conductor" value={vehicle()?.employee?.dui} />
       </DetailSection>
+
+      <Show when={canViewTransit()}>
+        <DetailSection title="Mercancía en tránsito" divider>
+          <Show when={transitStock.loading}>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Cargando...</p>
+          </Show>
+          <Show when={transitStock() && transitStock().data.length === 0}>
+            <p class="text-sm text-gray-500 dark:text-gray-400">Este vehículo no tiene mercancía en tránsito.</p>
+          </Show>
+          <div class="space-y-2">
+            <For each={transitStock()?.data}>
+              {(item) => (
+                <div class="flex justify-between items-center border border-gray-200 dark:border-gray-800 rounded-md px-3 py-2 text-sm">
+                  <div>
+                    <p class="text-gray-900 dark:text-white font-medium">{item.product?.name || "-"}</p>
+                    <p class="text-gray-500 dark:text-gray-400 text-xs mt-0.5">
+                      Lote {item.inventoryLot?.lotCode || "-"}
+                      <Show when={item.product?.internalCode}> · {item.product.internalCode}</Show>
+                    </p>
+                  </div>
+                  <span class="text-gray-900 dark:text-white font-medium">{item.quantity}</span>
+                </div>
+              )}
+            </For>
+          </div>
+        </DetailSection>
+      </Show>
 
       <DetailSection title="Auditoría" cols={2} divider>
         <DetailField
