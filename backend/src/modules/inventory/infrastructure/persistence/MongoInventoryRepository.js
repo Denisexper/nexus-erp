@@ -39,6 +39,17 @@ async function resolveInventoryLocationIdForRead(locationId) {
     return doc?._id ?? null;
 }
 
+// Para el Kardex sin un filtro de ubicación específico: ListMovementsUseCase
+// pasa el conjunto completo de Location ids de la empresa (tenant scoping)
+// como { $in: [...] } en vez de un solo id. findOne({ location: { $in } })
+// solo devolvía UN InventoryLocation (el primero que Mongo encontrara), así
+// que el Kardex "sin filtro" quedaba escondido detrás de una sola ubicación
+// en vez de mostrar todas — este helper resuelve el conjunto completo.
+async function resolveInventoryLocationIdsForRead(locationIds) {
+    const docs = await InventoryLocationModel.find({ location: { $in: locationIds } }).select('_id');
+    return docs.map((d) => d._id);
+}
+
 // ERS v1.1 — Fase 5: equivalente de lectura de resolveVehicleInventoryLocationIdForWrite,
 // sin upsert — un vehículo que nunca se despachó no tiene VehicleLocation ni
 // InventoryLocation todavía, y una consulta no debe crear ninguno de los dos.
@@ -412,6 +423,11 @@ export class MongoInventoryRepository extends InventoryRepository {
         if (vehicle) {
             const inventoryLocationId = await resolveVehicleInventoryLocationIdForRead(vehicle);
             filter.inventoryLocation = inventoryLocationId ?? new mongoose.Types.ObjectId();
+        } else if (location && location.$in) {
+            const inventoryLocationIds = await resolveInventoryLocationIdsForRead(location.$in);
+            // Ninguna de esas ubicaciones tuvo nunca un InventoryLocation:
+            // devolver vacío en vez de caer a "sin filtro".
+            filter.inventoryLocation = { $in: inventoryLocationIds.length ? inventoryLocationIds : [new mongoose.Types.ObjectId()] };
         } else if (location) {
             const inventoryLocationId = await resolveInventoryLocationIdForRead(location);
             // Si nunca se creó un InventoryLocation para esta Location, nunca

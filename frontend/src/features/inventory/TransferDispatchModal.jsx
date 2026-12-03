@@ -19,9 +19,15 @@ function TransferDispatchModal(props) {
   const [vehicles] = createResource(() => vehiclesApi.getAll({ isActive: true, limit: 1000 }));
   const [employees] = createResource(() => employeesApi.getAll({ isActive: true, limit: 1000 }));
 
+  // La fila que llega desde la lista (props.transfer) no trae `details` (se
+  // omite ahí para no cargar las líneas de cada traslado en cada página de
+  // la lista) — hay que pedir el traslado completo, igual que TransferDetailModal.
+  const [fullTransfer] = createResource(() => props.transfer?.id, (id) => inventoryTransfersApi.getById(id));
+  const details = () => fullTransfer()?.data?.details || [];
+
   createEffect(() => {
     const initial = {};
-    for (const detail of props.transfer?.details || []) {
+    for (const detail of details()) {
       initial[detail.id] = detail.quantityRequested;
     }
     setQuantities(initial);
@@ -86,7 +92,7 @@ function TransferDispatchModal(props) {
           </p>
 
           <div class="space-y-2">
-            <For each={props.transfer?.details}>
+            <For each={details()}>
               {(detail) => (
                 <div class="border border-gray-200 dark:border-gray-800 rounded-lg p-3 flex items-center justify-between gap-3">
                   <div>

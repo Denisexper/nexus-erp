@@ -17,7 +17,7 @@ import { showToast } from "../../utils/toast";
 // ubicaciones del almacén sin filtrar.
 function TransferLineFields(props) {
   const [lotLocations] = createResource(
-    () => props.line.inventoryLot,
+    () => props.line.inventoryLot || undefined,
     (lotId) => inventoryApi.getLotLocations(lotId),
   );
 

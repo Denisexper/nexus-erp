@@ -1,4 +1,4 @@
-import { createSignal, createEffect, Show, For } from "solid-js";
+import { createSignal, createResource, createEffect, Show, For } from "solid-js";
 import { inventoryTransfersApi } from "../../services/inventoryTransfers.api";
 import { showToast } from "../../utils/toast";
 
@@ -13,11 +13,17 @@ function TransferReceiveModal(props) {
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
 
+  // La fila que llega desde la lista (props.transfer) no trae `details` (se
+  // omite ahí para no cargar las líneas de cada traslado en cada página de
+  // la lista) — hay que pedir el traslado completo, igual que TransferDetailModal.
+  const [fullTransfer] = createResource(() => props.transfer?.id, (id) => inventoryTransfersApi.getById(id));
+  const details = () => fullTransfer()?.data?.details || [];
+
   const pending = (detail) => Math.max(0, (detail.quantityDispatched || 0) - (detail.quantityReceived || 0));
 
   createEffect(() => {
     const initial = {};
-    for (const detail of props.transfer?.details || []) {
+    for (const detail of details()) {
       initial[detail.id] = pending(detail);
     }
     setQuantities(initial);
@@ -63,7 +69,7 @@ function TransferReceiveModal(props) {
           </p>
 
           <div class="space-y-2">
-            <For each={props.transfer?.details}>
+            <For each={details()}>
               {(detail) => (
                 <div class="border border-gray-200 dark:border-gray-800 rounded-lg p-3 flex items-center justify-between gap-3">
                   <div>
