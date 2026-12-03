@@ -1,4 +1,5 @@
 import { createSignal, createResource, Show, For } from "solid-js";
+import { createStore, produce } from "solid-js/store";
 import { inventoryTransfersApi } from "../../services/inventoryTransfers.api";
 import { inventoryApi } from "../../services/inventory.api";
 import { warehousesApi } from "../../services/warehouses.api";
@@ -119,7 +120,7 @@ function TransferFormModal(props) {
   const [destinationWarehouse, setDestinationWarehouse] = createSignal("");
   const [transferDate, setTransferDate] = createSignal("");
   const [notes, setNotes] = createSignal("");
-  const [lines, setLines] = createSignal([{ inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" }]);
+  const [lines, setLines] = createStore([{ inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" }]);
 
   const [loading, setLoading] = createSignal(false);
   const [error, setError] = createSignal("");
@@ -133,15 +134,15 @@ function TransferFormModal(props) {
   const placeableLots = () => (lots()?.data || []).filter((l) => ["placed", "partially_placed"].includes(l.status));
 
   const addLine = () => {
-    setLines((prev) => [...prev, { inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" }]);
+    setLines(produce((arr) => arr.push({ inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" })));
   };
 
   const removeLine = (index) => {
-    setLines((prev) => prev.filter((_, i) => i !== index));
+    setLines(produce((arr) => arr.splice(index, 1)));
   };
 
   const updateLine = (index, field, value) => {
-    setLines((prev) => prev.map((l, i) => (i === index ? { ...l, [field]: value } : l)));
+    setLines(index, field, value);
   };
 
   const handleSubmit = async (e) => {
@@ -155,7 +156,7 @@ function TransferFormModal(props) {
         destinationWarehouse: destinationWarehouse(),
         transferDate: transferDate() || undefined,
         notes: notes(),
-        lines: lines().map((l) => ({
+        lines: lines.map((l) => ({
           inventoryLot: l.inventoryLot,
           sourceLocation: l.sourceLocation,
           destinationLocation: l.destinationLocation,
@@ -235,14 +236,14 @@ function TransferFormModal(props) {
               </button>
             </div>
             <div class="space-y-3">
-              <For each={lines()}>
+              <For each={lines}>
                 {(line, index) => (
                   <TransferLineFields
                     line={line}
                     index={index}
                     updateLine={updateLine}
                     removeLine={removeLine}
-                    canRemove={lines().length > 1}
+                    canRemove={lines.length > 1}
                     sourceWarehouse={sourceWarehouse}
                     destinationWarehouse={destinationWarehouse}
                     destinationLocations={destinationLocations}
