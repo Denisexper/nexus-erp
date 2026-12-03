@@ -24,3 +24,4 @@ export class ActivateBranchUseCase {
     return updated;
   }
 }
+  
