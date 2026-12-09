@@ -1,0 +1,22 @@
+Poder colocar precio a los productos
+con suplioridad de ganancia
+saber el costro promedio del productos
+calcular en cuanto se vendera con margen de ganancia
+crea parte de ventas del producto
+
+crar las pantallas de ventas del producto, como donde se generaran las facturas
+venta tiene que tener descuentos (guardar en bitacora quien hizo el descuento cuando y donde, inf general)
+se puede poner en oferta un producto.
+cuando el producto esta en oferta ya nos e puede dar mas descuento
+historial de precios de los productos (ya que el precio no simepre sera le mismo, guarda de que fecha a que fecha estuvo ese precio(requerido))
+hacer la venta, por efectivo, tarjeta credito o debito o transferencia (solo marcar como fue la venta, no simulacion).
+poder hacer venta credito fiscal y consumidor final.
+para poder hacer las ventas de credito fiscar es necesraio poder registrar los clientes.
+averiguar cuales son lso datos que se le pide a un cliente de consumidor final y a uno de crediot fiscal en El Salvador
+realizar la venta
+cuando se genere la factura tiene qeu ser un pdf, este pdf tiene que ser similar al que se usa ahorita en el Salvador el DTE.
+obviamente cuando se hace la venta se tiene que descontar del inventario.
+precios por empresa, precios generales para todas las sucursales de al empresa.
+pero las ofertas si pueden ser por sucursales.
+se tiene que ver reflejado en el kardex este movimeinto de la venta.
+

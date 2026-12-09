@@ -20,12 +20,22 @@ import { PurchaseModel } from '../src/modules/purchases/infrastructure/persisten
 import { PurchaseDetailModel } from '../src/modules/purchases/infrastructure/persistence/purchaseDetailMongooseModel.js';
 import { RetaceoModel } from '../src/modules/retaceos/infrastructure/persistence/retaceoMongooseModel.js';
 import { RetaceoDetailModel } from '../src/modules/retaceos/infrastructure/persistence/retaceoDetailMongooseModel.js';
+import { InventoryTransferModel } from '../src/modules/inventory-transfers/infrastructure/persistence/inventoryTransferMongooseModel.js';
+import { InventoryTransferDetailModel } from '../src/modules/inventory-transfers/infrastructure/persistence/inventoryTransferDetailMongooseModel.js';
+import { InventoryLotModel } from '../src/modules/inventory/infrastructure/persistence/inventoryLotMongooseModel.js';
+import { InventoryLocationDetailModel } from '../src/modules/inventory/infrastructure/persistence/inventoryLocationDetailMongooseModel.js';
+import { InventoryMovementModel } from '../src/modules/inventory/infrastructure/persistence/inventoryMovementMongooseModel.js';
+import { InventoryCostAverageModel } from '../src/modules/inventory/infrastructure/persistence/inventoryCostAverageMongooseModel.js';
+import { InventoryLabelPrintModel } from '../src/modules/inventory-label-prints/infrastructure/persistence/inventoryLabelPrintMongooseModel.js';
 
-// Limpia TODA la data transaccional del módulo de compras (solicitudes,
-// cotizaciones, órdenes, recepciones y retaceos) de una sola empresa, para
-// poder repetir un ciclo de pruebas desde cero sin arrastrar basura de
-// corridas anteriores. No toca catálogos (expense-types, products, etc.)
-// ni otras empresas.
+// Limpia TODA la data transaccional de Compras (solicitudes, cotizaciones,
+// órdenes, recepciones y retaceos) Y de Inventario (lotes, saldos por
+// ubicación, Kardex, traslados, costo promedio e historial de etiquetas) de
+// una sola empresa, para poder repetir un ciclo de pruebas desde cero sin
+// arrastrar basura de corridas anteriores. No toca catálogos (expense-types,
+// products, locations, warehouses, vehicles, empleados, etc.) ni otras
+// empresas — borra existencias y movimientos, no dónde existen las
+// ubicaciones o quién conduce los vehículos.
 const DEFAULT_SLUG = 'qa-distribuciones';
 const UPLOADS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../uploads/purchase-order-expenses');
 
@@ -58,6 +68,16 @@ async function run() {
   const purchaseOrderExpenses = await PurchaseOrderExpenseModel.find({ purchaseOrder: { $in: purchaseOrderIds } }).select('_id');
   const purchaseOrderExpenseDocuments = await PurchaseOrderExpenseDocumentModel.find({ purchaseOrderExpense: { $in: purchaseOrderExpenses.map((d) => d._id) } }).select('filePath');
 
+  const inventoryLots = await InventoryLotModel.find({ company: company._id }).select('_id');
+  const inventoryLotIds = inventoryLots.map((d) => d._id);
+  const inventoryTransfers = await InventoryTransferModel.find({ company: company._id }).select('_id');
+  const inventoryTransferIds = inventoryTransfers.map((d) => d._id);
+
+  const inventoryMovements = await InventoryMovementModel.find({ inventoryLot: { $in: inventoryLotIds } }).select('_id');
+  const inventoryLocationDetails = await InventoryLocationDetailModel.find({ inventoryLot: { $in: inventoryLotIds } }).select('_id');
+  const inventoryLabelPrints = await InventoryLabelPrintModel.find({ inventoryLot: { $in: inventoryLotIds } }).select('_id');
+  const inventoryCostAverages = await InventoryCostAverageModel.find({ company: company._id }).select('_id');
+
   console.log(`Empresa objetivo: ${company.name} (${company.slug})`);
   console.log('Documentos a eliminar:');
   console.log(`  Solicitudes de compra:        ${purchaseRequests.length}`);
@@ -66,6 +86,12 @@ async function run() {
   console.log(`  Recepciones (purchases):      ${purchases.length}`);
   console.log(`  Retaceos:                     ${retaceos.length}`);
   console.log(`  Archivos de gastos adjuntos:  ${purchaseOrderExpenseDocuments.length}`);
+  console.log(`  Lotes de inventario:          ${inventoryLots.length}`);
+  console.log(`  Traslados entre almacenes:    ${inventoryTransfers.length}`);
+  console.log(`  Movimientos de Kardex:        ${inventoryMovements.length}`);
+  console.log(`  Saldos por ubicación:         ${inventoryLocationDetails.length} (incluye A2-E1-N1 y B1-E1-N1)`);
+  console.log(`  Impresiones de etiquetas:     ${inventoryLabelPrints.length}`);
+  console.log(`  Costo promedio por producto:  ${inventoryCostAverages.length}`);
   console.log('(más sus líneas/detalles y tablas puente asociadas)');
 
   if (!confirmed) {
@@ -103,7 +129,16 @@ async function run() {
   await PurchaseRequestDetailModel.deleteMany({ purchaseRequest: { $in: purchaseRequestIds } });
   await PurchaseRequestModel.deleteMany({ _id: { $in: purchaseRequestIds } });
 
-  console.log('\nListo. Toda la data de compras de esa empresa quedó limpia (los tipos de gasto y catálogos no se tocaron).');
+  await InventoryTransferDetailModel.deleteMany({ inventoryTransfer: { $in: inventoryTransferIds } });
+  await InventoryTransferModel.deleteMany({ _id: { $in: inventoryTransferIds } });
+
+  await InventoryMovementModel.deleteMany({ inventoryLot: { $in: inventoryLotIds } });
+  await InventoryLocationDetailModel.deleteMany({ inventoryLot: { $in: inventoryLotIds } });
+  await InventoryLabelPrintModel.deleteMany({ inventoryLot: { $in: inventoryLotIds } });
+  await InventoryLotModel.deleteMany({ _id: { $in: inventoryLotIds } });
+  await InventoryCostAverageModel.deleteMany({ company: company._id });
+
+  console.log('\nListo. Toda la data de Compras e Inventario de esa empresa quedó limpia (catálogos como ubicaciones, almacenes, vehículos y productos no se tocaron).');
 
   await mongoose.disconnect();
 }

@@ -1,0 +1,274 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mapa de Flujo Nexus ERP</title>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: #F6F8F5;
+    color: #16231F;
+    font-family: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    padding-inline: 20px;
+  }
+  .shell { max-width: 1120px; margin: 0 auto; padding-block: 32px 56px; display: flex; flex-direction: column; gap: 22px; }
+  .intro {
+    background: #FFFFFF;
+    border: 1px solid #D3DCCF;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(22,35,31,0.05), 0 10px 28px rgba(22,35,31,0.06);
+    padding: 24px 28px;
+  }
+  .doc-tag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: #0E6B57;
+    background: #DEEFE8;
+    border-radius: 5px;
+    padding: 3px 8px;
+    display: inline-block;
+    margin-bottom: 10px;
+  }
+  .intro h1 { font-size: 24px; margin: 0 0 8px; text-wrap: balance; }
+  .intro p { margin: 0; color: #52635C; max-width: 74ch; font-size: 14.5px; }
+
+  figure { margin: 0; background: #FFFFFF; border: 1px solid #D3DCCF; border-radius: 12px; box-shadow: 0 1px 2px rgba(22,35,31,0.05), 0 10px 28px rgba(22,35,31,0.06); padding: 20px 16px 18px; }
+  figure svg { display: block; width: 100%; height: auto; }
+  figcaption { margin-top: 14px; padding: 0 10px; font-size: 13px; color: #52635C; max-width: 78ch; }
+
+  .legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 18px;
+    padding: 16px 20px;
+    background: #FFFFFF;
+    border: 1px solid #D3DCCF;
+    border-radius: 12px;
+    box-shadow: 0 1px 2px rgba(22,35,31,0.05), 0 10px 28px rgba(22,35,31,0.06);
+    font-size: 13px;
+    color: #52635C;
+  }
+  .legend-item { display: flex; align-items: center; gap: 8px; white-space: nowrap; }
+  .swatch { width: 22px; height: 14px; border-radius: 3px; flex-shrink: 0; }
+  .sw-solid { background: #EFF3ED; border: 1.4px solid #16231F; }
+  .sw-dashed { background: #EFF3ED; border: 1.4px dashed #8C9A92; }
+  .sw-future { background: #ECEFEA; border: 1.4px dashed #8C9A92; }
+
+  footer { font-size: 12.5px; color: #8C9A92; text-align: center; }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<div class="shell">
+
+  <div class="intro">
+    <span class="doc-tag">Nexus ERP &middot; mapa de flujo</span>
+    <h1>Cómo se conecta todo lo que ya está construido</h1>
+    <p>Empresa → Sucursal → Almacén → Ubicación es el esqueleto que usan los tres módulos de abajo, y RBAC (Usuario → Rol → Permiso) autoriza cada paso de los tres. Sobre ese esqueleto corren Compras, Inventario y Traslados/Flota &mdash; en ese orden de dependencia, de izquierda a derecha.</p>
+  </div>
+
+  <figure>
+    <svg viewBox="0 0 1100 1150" role="img" aria-label="Mapa de flujo de Nexus ERP: Compras alimenta Inventario, Inventario alimenta Traslados, y Traslados devuelve stock a Inventario; Ventas y Devoluciones aparecen como módulos futuros no construidos." font-family="IBM Plex Sans, sans-serif">
+      <defs>
+        <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#16231F"></path>
+        </marker>
+        <marker id="arrowMuted" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+          <path d="M0,0 L10,5 L0,10 z" fill="#8C9A92"></path>
+        </marker>
+      </defs>
+
+      <!-- ===================== FUNDACIONES ===================== -->
+      <g font-size="12">
+        <rect x="248" y="20" width="140" height="40" rx="6" fill="#E3EAE0" stroke="#16231F" stroke-width="1.1"></rect>
+        <text x="318" y="45" text-anchor="middle" fill="#16231F">Empresa</text>
+
+        <rect x="403" y="20" width="140" height="40" rx="6" fill="#E3EAE0" stroke="#16231F" stroke-width="1.1"></rect>
+        <text x="473" y="45" text-anchor="middle" fill="#16231F">Sucursal</text>
+
+        <rect x="558" y="20" width="140" height="40" rx="6" fill="#E3EAE0" stroke="#16231F" stroke-width="1.1"></rect>
+        <text x="628" y="45" text-anchor="middle" fill="#16231F">Almacén</text>
+
+        <rect x="713" y="20" width="140" height="40" rx="6" fill="#E3EAE0" stroke="#16231F" stroke-width="1.1"></rect>
+        <text x="783" y="45" text-anchor="middle" fill="#16231F">Ubicación</text>
+
+        <path d="M388,40 L403,40" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <path d="M543,40 L558,40" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <path d="M698,40 L713,40" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+
+        <rect x="885" y="20" width="175" height="40" rx="6" fill="#FFFFFF" stroke="#8C9A92" stroke-width="1.1" stroke-dasharray="4 3"></rect>
+        <text x="972" y="35" text-anchor="middle" fill="#52635C" font-size="10.5" letter-spacing="0.03em">RBAC &mdash; EN CADA PASO</text>
+        <text x="972" y="50" text-anchor="middle" fill="#52635C">Usuario &rarr; Rol &rarr; Permiso</text>
+      </g>
+
+      <!-- ===================== LANE HEADERS ===================== -->
+      <g font-size="12.5" font-weight="600" letter-spacing="0.04em" fill="#0E6B57">
+        <text x="170" y="104" text-anchor="middle">COMPRAS</text>
+        <text x="440" y="104" text-anchor="middle">INVENTARIO</text>
+        <text x="710" y="104" text-anchor="middle">TRASLADOS</text>
+      </g>
+
+      <!-- ===================== COMPRAS ===================== -->
+      <g font-size="12.5">
+        <rect x="65" y="130" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="170" y="160" text-anchor="middle" fill="#16231F">Solicitud de compra</text>
+
+        <rect x="65" y="210" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="170" y="231" text-anchor="middle" fill="#16231F">Cotización</text>
+        <text x="170" y="247" text-anchor="middle" font-size="11" fill="#52635C">comparar proveedores</text>
+
+        <rect x="65" y="290" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="170" y="311" text-anchor="middle" fill="#16231F">Orden de compra</text>
+        <text x="170" y="327" text-anchor="middle" font-size="11" fill="#52635C">aprobada</text>
+
+        <rect x="65" y="370" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="170" y="391" text-anchor="middle" fill="#16231F">Recepción (Compra)</text>
+        <text x="170" y="407" text-anchor="middle" font-size="11" fill="#52635C">parcial permitida</text>
+
+        <rect x="65" y="450" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#8C9A92" stroke-width="1.2" stroke-dasharray="5 4"></rect>
+        <text x="170" y="471" text-anchor="middle" fill="#16231F">Retaceo</text>
+        <text x="170" y="487" text-anchor="middle" font-size="11" fill="#52635C">opcional</text>
+      </g>
+
+      <!-- ===================== INVENTARIO ===================== -->
+      <g font-size="12.5">
+        <rect x="335" y="450" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="440" y="471" text-anchor="middle" fill="#16231F">Lote creado</text>
+        <text x="440" y="487" text-anchor="middle" font-size="11" fill="#52635C">pendiente de ubicar</text>
+
+        <rect x="335" y="530" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="440" y="560" text-anchor="middle" fill="#16231F">Ubicar en almacén</text>
+
+        <rect x="335" y="610" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="440" y="640" text-anchor="middle" fill="#16231F">Stock por ubicación</text>
+
+        <rect x="335" y="690" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="440" y="711" text-anchor="middle" fill="#16231F">Kardex</text>
+        <text x="440" y="727" text-anchor="middle" font-size="11" fill="#52635C">todos los movimientos</text>
+
+        <rect x="335" y="770" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="440" y="791" text-anchor="middle" fill="#16231F">Costo promedio</text>
+        <text x="440" y="807" text-anchor="middle" font-size="11" fill="#52635C">global, por producto</text>
+      </g>
+
+      <!-- ===================== TRASLADOS ===================== -->
+      <g font-size="12.5">
+        <rect x="605" y="610" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="710" y="631" text-anchor="middle" fill="#16231F">Traslado</text>
+        <text x="710" y="647" text-anchor="middle" font-size="11" fill="#52635C">Borrador &rarr; Autorizado</text>
+
+        <rect x="605" y="690" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="710" y="711" text-anchor="middle" fill="#16231F">Despachar</text>
+        <text x="710" y="727" text-anchor="middle" font-size="11" fill="#52635C">origen OUT &rarr; vehículo IN</text>
+
+        <rect x="605" y="770" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="710" y="791" text-anchor="middle" fill="#16231F">Recibir</text>
+        <text x="710" y="807" text-anchor="middle" font-size="11" fill="#52635C">vehículo OUT &rarr; destino IN</text>
+
+        <rect x="605" y="850" width="210" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="710" y="871" text-anchor="middle" fill="#16231F">Recibido</text>
+        <text x="710" y="887" text-anchor="middle" font-size="11" fill="#52635C">stock en almacén destino</text>
+      </g>
+
+      <!-- ===================== RAMAS / FLOTA (anotaciones laterales) ===================== -->
+      <g font-size="12.5">
+        <rect x="855" y="530" width="200" height="50" rx="7" fill="#EFF3ED" stroke="#16231F" stroke-width="1.2"></rect>
+        <text x="955" y="551" text-anchor="middle" fill="#16231F">Flota</text>
+        <text x="955" y="567" text-anchor="middle" font-size="11" fill="#52635C">Empleado + Vehículo</text>
+
+        <rect x="855" y="610" width="200" height="50" rx="7" fill="#EFF3ED" stroke="#8C9A92" stroke-width="1.2" stroke-dasharray="5 4"></rect>
+        <text x="955" y="631" text-anchor="middle" fill="#16231F">Cancelado</text>
+        <text x="955" y="647" text-anchor="middle" font-size="11" fill="#52635C">solo antes de despachar</text>
+
+        <rect x="855" y="770" width="200" height="50" rx="7" fill="#EFF3ED" stroke="#8C9A92" stroke-width="1.2" stroke-dasharray="5 4"></rect>
+        <text x="955" y="791" text-anchor="middle" fill="#16231F">Discrepancia</text>
+        <text x="955" y="807" text-anchor="middle" font-size="11" fill="#52635C">reportar / resolver</text>
+      </g>
+
+      <!-- ===================== BITÁCORA ===================== -->
+      <rect x="40" y="950" width="1020" height="44" rx="7" fill="#E3EAE0" stroke="#C7D1C3" stroke-width="1.1"></rect>
+      <text x="550" y="976" text-anchor="middle" font-size="12" letter-spacing="0.02em" fill="#52635C">BITÁCORA &mdash; registra cada acción de los tres módulos, con usuario y fecha</text>
+
+      <!-- ===================== FUTURO (no construido) ===================== -->
+      <g font-size="12.5" font-style="italic">
+        <rect x="335" y="1030" width="210" height="50" rx="7" fill="#ECEFEA" stroke="#8C9A92" stroke-width="1.2" stroke-dasharray="5 4"></rect>
+        <text x="440" y="1051" text-anchor="middle" fill="#6F7D76">Ventas</text>
+        <text x="440" y="1067" text-anchor="middle" font-size="11" fill="#6F7D76">no construido</text>
+
+        <rect x="605" y="1030" width="210" height="50" rx="7" fill="#ECEFEA" stroke="#8C9A92" stroke-width="1.2" stroke-dasharray="5 4"></rect>
+        <text x="710" y="1051" text-anchor="middle" fill="#6F7D76">Devoluciones</text>
+        <text x="710" y="1067" text-anchor="middle" font-size="11" fill="#6F7D76">no construido</text>
+      </g>
+
+      <!-- ===================== FLECHAS: secuencia dentro de cada carril ===================== -->
+      <g stroke="#16231F" stroke-width="1.3" fill="none">
+        <path d="M170,180 L170,210" marker-end="url(#arrow)"></path>
+        <path d="M170,260 L170,290" marker-end="url(#arrow)"></path>
+        <path d="M170,340 L170,370" marker-end="url(#arrow)"></path>
+        <path d="M440,500 L440,530" marker-end="url(#arrow)"></path>
+        <path d="M440,580 L440,610" marker-end="url(#arrow)"></path>
+        <path d="M440,660 L440,690" marker-end="url(#arrow)"></path>
+        <path d="M440,740 L440,770" marker-end="url(#arrow)"></path>
+        <path d="M710,660 L710,690" marker-end="url(#arrow)"></path>
+        <path d="M710,740 L710,770" marker-end="url(#arrow)"></path>
+        <path d="M710,820 L710,850" marker-end="url(#arrow)"></path>
+      </g>
+      <path d="M170,420 L170,450" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+
+      <!-- ===================== FLECHAS: cruces entre carriles (el mecanismo real) ===================== -->
+      <g font-size="11" fill="#52635C">
+        <path d="M275,410 L335,450" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <text x="245" y="438" text-anchor="middle">crea lote</text>
+        <text x="245" y="450" text-anchor="middle">(costo provisional)</text>
+
+        <path d="M275,475 L335,475" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+        <text x="305" y="469" text-anchor="middle">corrige costo</text>
+
+        <path d="M545,635 L605,635" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <text x="575" y="623" text-anchor="middle">requiere stock</text>
+        <text x="575" y="653" text-anchor="middle">ya ubicado</text>
+
+        <path d="M855,560 L815,560 L815,705 L815,705" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <text x="885" y="645" text-anchor="middle">asigna vehículo</text>
+        <text x="885" y="658" text-anchor="middle">+ conductor</text>
+        <text x="885" y="671" text-anchor="middle">(aquí, no al crear)</text>
+
+        <path d="M815,635 L855,635" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+
+        <path d="M815,795 L855,795" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+        <text x="835" y="789" text-anchor="middle" font-size="10">reportar</text>
+        <path d="M855,815 L815,815" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+        <text x="835" y="829" text-anchor="middle" font-size="10">reanudar</text>
+
+        <path d="M605,865 L565,865 L565,635 L545,635" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <text x="500" y="720" text-anchor="middle">actualiza</text>
+        <text x="500" y="733" text-anchor="middle">destino</text>
+
+        <path d="M605,885 L585,885 L585,715 L545,715" stroke="#16231F" stroke-width="1.3" fill="none" marker-end="url(#arrow)"></path>
+        <text x="610" y="920" text-anchor="middle">2 movimientos más</text>
+
+        <path d="M440,820 L440,1030" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+        <text x="463" y="930" text-anchor="middle" fill="#6F7D76">futuro, no</text>
+        <text x="463" y="943" text-anchor="middle" fill="#6F7D76">construido</text>
+
+        <path d="M545,1055 L605,1055" stroke="#8C9A92" stroke-width="1.3" fill="none" stroke-dasharray="5 4" marker-end="url(#arrowMuted)"></path>
+      </g>
+    </svg>
+    <figcaption>Compras alimenta a Inventario (crea el lote y, si hay retaceo, le corrige el costo antes de ubicarlo); Inventario alimenta a Traslados (un traslado exige stock ya ubicado en un almacén origen); y Traslados devuelve el resultado a Inventario (el destino y el Kardex se actualizan al recibir). Vehículo y conductor se asignan al despachar, no al crear el traslado. Ventas y Devoluciones aparecen en gris porque el ERS ya las describe pero el código todavía no las construye.</figcaption>
+  </figure>
+
+  <div class="legend">
+    <div class="legend-item"><span class="swatch sw-solid"></span>Paso implementado y verificado</div>
+    <div class="legend-item"><span class="swatch sw-dashed"></span>Opcional o rama del flujo (retaceo, cancelar, discrepancia)</div>
+    <div class="legend-item"><span class="swatch sw-future"></span>Descrito en el ERS, todavía no construido</div>
+  </div>
+
+  <footer>Basado en MiniERP ERS v1.1 (cap. 6.8 Compras, 6.9 Inventario) y en el código real de <code>developer</code> al 2026-12-03.</footer>
+
+</div>
+</html>

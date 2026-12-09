@@ -100,11 +100,12 @@ export class InventoryController {
 
   getAllLots = async (req, res) => {
     try {
-      const { status, product, page = 1, limit = 10 } = req.query;
+      const { status, product, warehouse, page = 1, limit = 10 } = req.query;
       const result = await this.listInventoryLotsUseCase.execute({
         companyId: req.user.companyId,
         status,
         product,
+        warehouse,
         page,
         limit,
       });
