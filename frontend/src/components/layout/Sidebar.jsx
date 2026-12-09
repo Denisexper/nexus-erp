@@ -361,12 +361,13 @@ function Sidebar() {
         {/* Ventas - módulo propio (sin capítulo ERS fijo todavía). Fase 1:
             Clientes. Fase 2: Precios (general por empresa) y Ofertas (por
             sucursal). Fase 3: Venta (cotización -> confirmar -> entregar,
-            descuento FIFO, factura PDF). */}
+            descuento FIFO, factura PDF). Fase 4: Devoluciones. */}
         <Show when={
           auth.hasPermission('clients.view') ||
           auth.hasPermission('pricing.view') ||
           auth.hasPermission('offers.view') ||
-          auth.hasPermission('sales.view')
+          auth.hasPermission('sales.view') ||
+          auth.hasPermission('sales.return.view')
         }>
           <NavSection id="ventas" title="Ventas">
             <Show when={auth.hasPermission('sales.view')}>
@@ -376,6 +377,16 @@ function Sidebar() {
                     d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m-10 0a2 2 0 100 4 2 2 0 000-4zm10 0a2 2 0 100 4 2 2 0 000-4z" />
                 </svg>
                 Ventas
+              </A>
+            </Show>
+
+            <Show when={auth.hasPermission('sales.return.view')}>
+              <A href="/sale-returns" class={navLinkClass('/sale-returns')}>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M3 10h10a4 4 0 014 4v0a4 4 0 01-4 4H9m-6-8l4-4m-4 4l4 4" />
+                </svg>
+                Devoluciones
               </A>
             </Show>
 
