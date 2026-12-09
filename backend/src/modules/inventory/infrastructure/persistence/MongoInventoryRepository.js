@@ -2,7 +2,7 @@ import mongoose from 'mongoose';
 import { InventoryRepository } from '../../domain/InventoryRepository.js';
 import { InventoryLot } from '../../domain/InventoryLot.js';
 import { InventoryMovement } from '../../domain/InventoryMovement.js';
-import { InvalidInventoryLotIdError } from '../../domain/errors.js';
+import { InvalidInventoryLotIdError, InsufficientQuantityForAdjustmentError } from '../../domain/errors.js';
 import { InventoryLotModel } from './inventoryLotMongooseModel.js';
 import { InventoryLocationDetailModel } from './inventoryLocationDetailMongooseModel.js';
 import { InventoryMovementModel } from './inventoryMovementMongooseModel.js';
@@ -10,6 +10,7 @@ import { InventoryCostAverageModel } from './inventoryCostAverageMongooseModel.j
 import { InventoryLocationModel } from '#modules/locations/infrastructure/persistence/inventoryLocationMongooseModel.js';
 import { VehicleLocationModel } from '#modules/locations/infrastructure/persistence/vehicleLocationMongooseModel.js';
 import { LocationModel } from '#modules/locations/infrastructure/persistence/locationMongooseModel.js';
+import { WarehouseModel } from '#modules/warehouses/infrastructure/persistence/warehouseMongooseModel.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -65,7 +66,7 @@ async function resolveVehicleInventoryLocationIdForRead(vehicleId) {
 // ERS v1.1 — Fase 3: igual idea que resolveInventoryLocationIdForWrite, pero
 // para un vehículo en vez de un Location. Un vehículo no tiene VehicleLocation
 // hasta su primer despacho — se crea perezosamente acá (decisión de alcance:
-// no se provisiona al dar de alta el vehículo, ver [[project_ers_v1.1_traslados_plan_session]]).
+// no se provisiona al dar de alta el vehículo).
 async function resolveVehicleInventoryLocationIdForWrite(vehicleId, session) {
     let vehicleLocation = await VehicleLocationModel.findOneAndUpdate(
         { vehicle: vehicleId },
@@ -79,6 +80,31 @@ async function resolveVehicleInventoryLocationIdForWrite(vehicleId, session) {
         { upsert: true, new: true, session },
     );
     return doc._id;
+}
+
+// Módulo Ventas (fase 3, sin capítulo ERS fijo todavía): resuelve, para una
+// sucursal, el conjunto de InventoryLocation físicas que caen bajo ella
+// (sucursal -> sus almacenes -> las ubicaciones de esos almacenes), más el
+// almacén al que pertenece cada una — lo usan tanto la lectura de
+// disponibilidad (getAvailableStockForProductAtBranch) como la salida FIFO
+// (recordSaleExit), para no duplicar la misma cadena de joins dos veces.
+async function resolveBranchInventoryLocations(branchId, session) {
+    const warehouses = await WarehouseModel.find({ branch: branchId }).select('_id').session(session);
+    const warehouseIds = warehouses.map((w) => w._id);
+
+    const locations = await LocationModel.find({ warehouse: { $in: warehouseIds } }).select('_id warehouse').session(session);
+    const warehouseByLocation = new Map(locations.map((l) => [l._id.toString(), l.warehouse]));
+    const locationIds = locations.map((l) => l._id);
+
+    const inventoryLocations = await InventoryLocationModel.find({ location: { $in: locationIds } }).select('_id location').session(session);
+    const warehouseByInventoryLocation = new Map(
+        inventoryLocations.map((d) => [d._id.toString(), warehouseByLocation.get(d.location.toString())]),
+    );
+
+    return {
+        inventoryLocationIds: inventoryLocations.map((d) => d._id),
+        warehouseByInventoryLocation,
+    };
 }
 
 const LOT_POPULATE = [
@@ -536,6 +562,124 @@ export class MongoInventoryRepository extends InventoryRepository {
             });
 
             return movement;
+        } finally {
+            await session.endSession();
+        }
+    }
+
+    // Suma de existencias de un producto en todos los lotes/ubicaciones de
+    // una sucursal — usado por Ventas para validar disponibilidad de TODAS
+    // las líneas de una venta antes de ejecutar la salida FIFO de ninguna
+    // (no hay una única transacción cruzando varias llamadas a
+    // recordSaleExit, así que esto reduce la ventana de una venta
+    // parcialmente entregada por falta de stock en una línea posterior).
+    async getAvailableStockForProductAtBranch(product, branch, companyId) {
+        const { inventoryLocationIds } = await resolveBranchInventoryLocations(branch);
+        if (inventoryLocationIds.length === 0) return 0;
+
+        const lots = await InventoryLotModel.find({
+            company: companyId,
+            product,
+            status: { $in: ['placed', 'partially_placed'] },
+        }).select('_id');
+
+        const result = await InventoryLocationDetailModel.aggregate([
+            { $match: { inventoryLot: { $in: lots.map((l) => l._id) }, inventoryLocation: { $in: inventoryLocationIds } } },
+            { $group: { _id: null, total: { $sum: '$quantity' } } },
+        ]);
+
+        return result[0]?.total || 0;
+    }
+
+    async recordSaleExit({ company, product, branch, quantity, user, referenceId }) {
+        const session = await mongoose.startSession();
+        let movements = [];
+        try {
+            await session.withTransaction(async () => {
+                movements = [];
+                let remaining = quantity;
+
+                const { inventoryLocationIds, warehouseByInventoryLocation } = await resolveBranchInventoryLocations(branch, session);
+
+                const existingAverage = await InventoryCostAverageModel.findOne({ company, product }).session(session);
+                const previousQty = existingAverage?.quantityOnHand || 0;
+                const previousValue = existingAverage?.inventoryValue || 0;
+                // RN-INV-011 (metodología de costo promedio ponderado): la
+                // salida se valora al costo promedio vigente de la empresa+
+                // producto, no al costo de cada lote del que sale físicamente
+                // — mismo criterio que recordValuedAdjustment en 'decrease'.
+                const unitCost = existingAverage?.averageUnitCost || 0;
+
+                if (inventoryLocationIds.length > 0) {
+                    const lots = await InventoryLotModel.find({
+                        company,
+                        product,
+                        status: { $in: ['placed', 'partially_placed'] },
+                    }).sort({ receivedAt: 1 }).session(session);
+
+                    for (const lot of lots) {
+                        if (remaining <= 0) break;
+
+                        const details = await InventoryLocationDetailModel.find({
+                            inventoryLot: lot._id,
+                            inventoryLocation: { $in: inventoryLocationIds },
+                            quantity: { $gt: 0 },
+                        }).session(session);
+
+                        for (const detail of details) {
+                            if (remaining <= 0) break;
+                            const take = Math.min(detail.quantity, remaining);
+                            if (take <= 0) continue;
+
+                            const totalCost = round2(unitCost * take);
+                            const [movement] = await InventoryMovementModel.create(
+                                [{
+                                    product,
+                                    inventoryLot: lot._id,
+                                    warehouse: warehouseByInventoryLocation.get(detail.inventoryLocation.toString()),
+                                    inventoryLocation: detail.inventoryLocation,
+                                    movementType: 'exit',
+                                    movementDate: new Date(),
+                                    quantityIn: 0,
+                                    quantityOut: take,
+                                    unitCost,
+                                    totalCost,
+                                    referenceType: 'sale',
+                                    referenceId,
+                                    user,
+                                }],
+                                { session },
+                            );
+                            movements.push(movement);
+
+                            await InventoryLocationDetailModel.updateOne(
+                                { _id: detail._id },
+                                { $inc: { quantity: -take } },
+                                { session },
+                            );
+
+                            remaining -= take;
+                        }
+                    }
+                }
+
+                // RN-INV-001: nunca existencias negativas — si entre todos los
+                // lotes/ubicaciones de la sucursal no alcanza, se revierte todo.
+                if (remaining > 0) throw new InsufficientQuantityForAdjustmentError();
+
+                const totalCost = round2(unitCost * quantity);
+                const newQty = previousQty - quantity;
+                const newValue = round2(previousValue - totalCost);
+                const newAverageCost = newQty > 0 ? round2(newValue / newQty) : 0;
+
+                await InventoryCostAverageModel.findOneAndUpdate(
+                    { company, product },
+                    { quantityOnHand: Math.max(newQty, 0), inventoryValue: Math.max(newValue, 0), averageUnitCost: newAverageCost },
+                    { upsert: true, session },
+                );
+            });
+
+            return movements;
         } finally {
             await session.endSession();
         }

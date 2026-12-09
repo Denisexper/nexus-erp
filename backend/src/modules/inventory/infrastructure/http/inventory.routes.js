@@ -136,7 +136,7 @@ const routes = [
         // Fase 5 de ERS v1.1 (Traslados/Flota): mercancía en tránsito de un
         // vehículo — equivalente a GET /locations/:id/stock pero sobre la
         // ubicación de vehículo. Le da ruta real al permiso que la Fase 4
-        // había dejado pendiente (ver [[project_ers_v1.1_traslados_plan_session]]).
+        // había dejado pendiente.
         method: 'GET',
         path: '/vehicles/:id/stock',
         permission: 'inventory.transit.view',
