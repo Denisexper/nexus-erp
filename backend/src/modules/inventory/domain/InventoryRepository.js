@@ -108,4 +108,25 @@ export class InventoryRepository {
   async recordValuedAdjustment(_data) {
     throw new Error('InventoryRepository.recordValuedAdjustment no implementado');
   }
+
+  // Suma de existencias de un producto en todos los lotes/ubicaciones de una
+  // sucursal — usado por Ventas para validar disponibilidad antes de
+  // entregar (ver recordSaleExit).
+  async getAvailableStockForProductAtBranch(_product, _branch, _companyId) {
+    throw new Error('InventoryRepository.getAvailableStockForProductAtBranch no implementado');
+  }
+
+  // Descuento de inventario para una venta confirmada y entregada (módulo
+  // Ventas, fase 3 — sin capítulo ERS fijo todavía, ver docs/features/ventas.txt).
+  // A diferencia de recordValuedAdjustment (que opera sobre UN lote/ubicación
+  // ya elegidos a mano), este resuelve solo: recorre los lotes del producto
+  // en esa sucursal ordenados por fecha de recepción (FIFO) y va tomando
+  // cantidad de cada uno hasta cubrir lo vendido, partiendo entre varios
+  // lotes/ubicaciones si hace falta — el cajero nunca elige el lote. Toda la
+  // operación (los movimientos que resulten + el costo promedio) es una sola
+  // transacción. Lanza si la sucursal no tiene suficiente stock de ese
+  // producto entre todos sus lotes/ubicaciones.
+  async recordSaleExit(_data) {
+    throw new Error('InventoryRepository.recordSaleExit no implementado');
+  }
 }

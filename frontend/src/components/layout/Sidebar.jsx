@@ -360,13 +360,25 @@ function Sidebar() {
 
         {/* Ventas - módulo propio (sin capítulo ERS fijo todavía). Fase 1:
             Clientes. Fase 2: Precios (general por empresa) y Ofertas (por
-            sucursal). */}
+            sucursal). Fase 3: Venta (cotización -> confirmar -> entregar,
+            descuento FIFO, factura PDF). */}
         <Show when={
           auth.hasPermission('clients.view') ||
           auth.hasPermission('pricing.view') ||
-          auth.hasPermission('offers.view')
+          auth.hasPermission('offers.view') ||
+          auth.hasPermission('sales.view')
         }>
           <NavSection id="ventas" title="Ventas">
+            <Show when={auth.hasPermission('sales.view')}>
+              <A href="/sales" class={navLinkClass('/sales')}>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M3 3h2l.4 2M7 13h10l4-8H5.4M7 13L5.4 5M7 13l-2.293 2.293c-.63.63-.184 1.707.707 1.707H17m-10 0a2 2 0 100 4 2 2 0 000-4zm10 0a2 2 0 100 4 2 2 0 000-4z" />
+                </svg>
+                Ventas
+              </A>
+            </Show>
+
             <Show when={auth.hasPermission('clients.view')}>
               <A href="/clients" class={navLinkClass('/clients')}>
                 <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
