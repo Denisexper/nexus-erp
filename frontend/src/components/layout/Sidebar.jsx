@@ -358,6 +358,22 @@ function Sidebar() {
           </NavSection>
         </Show>
 
+        {/* Ventas - módulo propio (sin capítulo ERS fijo todavía), fase 1:
+            catálogo de Clientes para emitir Factura o CCF. */}
+        <Show when={auth.hasPermission('clients.view')}>
+          <NavSection id="ventas" title="Ventas">
+            <Show when={auth.hasPermission('clients.view')}>
+              <A href="/clients" class={navLinkClass('/clients')}>
+                <svg class="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                  <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2"
+                    d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />
+                </svg>
+                Clientes
+              </A>
+            </Show>
+          </NavSection>
+        </Show>
+
         {/* Mostrar según PERMISOS, no por rol */}
         <Show when={auth.hasPermission('users.read') || auth.hasPermission('users.create') || auth.hasPermission('users.update') || auth.hasPermission('roles.read') || auth.hasPermission('logs.read')}>
           <NavSection id="administracion" title="Administración">

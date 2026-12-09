@@ -47,6 +47,7 @@ const PurchaseOrders = lazy(() =>
 );
 const Purchases = lazy(() => import("./features/purchases/Purchases"));
 const Retaceos = lazy(() => import("./features/retaceos/Retaceos"));
+const Clients = lazy(() => import("./features/clients/Clients"));
 
 function App() {
   return (
@@ -86,6 +87,7 @@ function App() {
           <Route path="/purchase-orders" component={PurchaseOrders} />
           <Route path="/purchases" component={Purchases} />
           <Route path="/retaceos" component={Retaceos} />
+          <Route path="/clients" component={Clients} />
           <Route path="/" component={CompanySearch} />
         </SolidRouter>
       </AuthProvider>

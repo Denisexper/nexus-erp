@@ -41,6 +41,7 @@ import purchaseQuotationDocumentsRoutes, { purchaseQuotationDocumentRoutes as pu
 import inventoryRoutes, { inventoryRoutes as inventoryRoutesMetadata } from "#modules/inventory/infrastructure/http/inventory.routes.js";
 import inventoryLabelPrintsRoutes, { inventoryLabelPrintRoutes as inventoryLabelPrintRoutesMetadata } from "#modules/inventory-label-prints/infrastructure/http/inventoryLabelPrint.routes.js";
 import inventoryTransfersRoutes, { inventoryTransferRoutes as inventoryTransferRoutesMetadata } from "#modules/inventory-transfers/infrastructure/http/inventoryTransfer.routes.js";
+import clientsRoutes, { clientRoutes as clientRoutesMetadata } from "#modules/clients/infrastructure/http/client.routes.js";
 
 // bootstrap: sincronizar el catálogo de permisos y los roles del sistema
 import { MongoPermissionRepository } from "#modules/permissions/infrastructure/persistence/MongoPermissionRepository.js";
@@ -83,7 +84,7 @@ mongoConnect().then(async () => {
 
   await seedGeo();
 
-  const routeModules = [userRoutesMetadata, roleRoutesMetadata, logRoutesMetadata, companyRoutesMetadata, geoRoutesMetadata, branchRoutesMetadata, employeeRoutesMetadata, vehicleRoutesMetadata, warehouseCategoryRoutesMetadata, warehouseRoutesMetadata, locationRoutesMetadata, countryRoutesMetadata, categoryRoutesMetadata, unitRoutesMetadata, subCategoryRoutesMetadata, supplierRoutesMetadata, supplierContactRoutesMetadata, productRoutesMetadata, productImageRoutesMetadata, expenseTypeRoutesMetadata, purchaseRequestRoutesMetadata, purchaseRequestDetailRoutesMetadata, purchaseQuotationRoutesMetadata, purchaseOrderRoutesMetadata, retaceoRoutesMetadata, purchaseRoutesMetadata, purchaseOrderExpenseDocumentRoutesMetadata, purchaseQuotationDocumentRoutesMetadata, inventoryRoutesMetadata, inventoryLabelPrintRoutesMetadata, inventoryTransferRoutesMetadata];
+  const routeModules = [userRoutesMetadata, roleRoutesMetadata, logRoutesMetadata, companyRoutesMetadata, geoRoutesMetadata, branchRoutesMetadata, employeeRoutesMetadata, vehicleRoutesMetadata, warehouseCategoryRoutesMetadata, warehouseRoutesMetadata, locationRoutesMetadata, countryRoutesMetadata, categoryRoutesMetadata, unitRoutesMetadata, subCategoryRoutesMetadata, supplierRoutesMetadata, supplierContactRoutesMetadata, productRoutesMetadata, productImageRoutesMetadata, expenseTypeRoutesMetadata, purchaseRequestRoutesMetadata, purchaseRequestDetailRoutesMetadata, purchaseQuotationRoutesMetadata, purchaseOrderRoutesMetadata, retaceoRoutesMetadata, purchaseRoutesMetadata, purchaseOrderExpenseDocumentRoutesMetadata, purchaseQuotationDocumentRoutesMetadata, inventoryRoutesMetadata, inventoryLabelPrintRoutesMetadata, inventoryTransferRoutesMetadata, clientRoutesMetadata];
 
   // Auto-descubrir y sincronizar permisos desde la metadata de las rutas
   const syncDiscoveredPermissions = new SyncDiscoveredPermissionsUseCase(new MongoPermissionRepository());
@@ -133,3 +134,4 @@ server.use("/api/purchase-quotation-documents", purchaseQuotationDocumentsRoutes
 server.use("/api/inventory", inventoryRoutes);
 server.use("/api/inventory-label-prints", inventoryLabelPrintsRoutes);
 server.use("/api/inventory-transfers", inventoryTransfersRoutes);
+server.use("/api/clients", clientsRoutes);
