@@ -8,6 +8,7 @@ import {
   DetailField,
   DetailAvatar,
 } from "../../components/DetailModal";
+import SaleReturnFormModal from "./SaleReturnFormModal";
 
 const STATUS_LABEL = {
   quote: "Cotización",
@@ -26,6 +27,7 @@ const PAYMENT_LABEL = {
 function SaleDetailModal(props) {
   const auth = useAuth();
   const [actionLoading, setActionLoading] = createSignal(false);
+  const [showReturnModal, setShowReturnModal] = createSignal(false);
 
   const [detail, { refetch }] = createResource(
     () => props.sale?._id,
@@ -160,8 +162,24 @@ function SaleDetailModal(props) {
                 Cancelar venta
               </button>
             </Show>
+            <Show when={sale().status === "delivered" && auth.hasPermission("sales.return.create")}>
+              <button onClick={() => setShowReturnModal(true)} class="text-xs px-3 py-1.5 rounded-md border border-amber-600/30 text-amber-700 dark:text-amber-400 hover:bg-amber-50 dark:hover:bg-amber-500/10 transition-colors">
+                ↩️ Devolver
+              </button>
+            </Show>
           </div>
         </DetailSection>
+      </Show>
+
+      <Show when={showReturnModal()}>
+        <SaleReturnFormModal
+          sale={sale()}
+          onClose={() => setShowReturnModal(false)}
+          onSaved={() => {
+            setShowReturnModal(false);
+            props.onChanged?.();
+          }}
+        />
       </Show>
     </DetailModal>
   );
