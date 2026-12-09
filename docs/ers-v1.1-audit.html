@@ -1,0 +1,436 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Auditoría de Traslados v1.1</title>
+<style>
+  :root {
+    --bg: #F2F4F1;
+    --surface: #FFFFFF;
+    --surface-2: #E7EBE6;
+    --surface-3: #DCE3DD;
+    --border: #CBD4CA;
+    --border-strong: #AEBBAC;
+    --ink: #15231F;
+    --ink-dim: #4E5C56;
+    --ink-faint: #7C8880;
+    --accent: #0F6B5C;
+    --accent-ink: #FFFFFF;
+    --accent-soft: #DCEEE9;
+    --ok: #2E7D4F;
+    --ok-soft: #E2F1E6;
+    --warn: #96631E;
+    --warn-soft: #F7ECD9;
+    --gap: #6B7570;
+    --gap-soft: #E7EAE6;
+    --danger: #A3392C;
+    --danger-soft: #F7E4E0;
+    --shadow: 0 1px 2px rgba(21,35,31,0.05), 0 10px 28px rgba(21,35,31,0.07);
+    color-scheme: light;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --bg: #0F1613;
+      --surface: #16201C;
+      --surface-2: #1B2621;
+      --surface-3: #223029;
+      --border: #2B3A33;
+      --border-strong: #3A4C43;
+      --ink: #E7EEEA;
+      --ink-dim: #A4B2AB;
+      --ink-faint: #6F7D76;
+      --accent: #4FC9AE;
+      --accent-ink: #072420;
+      --accent-soft: #163931;
+      --ok: #5FD38A;
+      --ok-soft: #173427;
+      --warn: #E3A94F;
+      --warn-soft: #3A2E17;
+      --gap: #8B9690;
+      --gap-soft: #1D2823;
+      --danger: #E98A77;
+      --danger-soft: #3A211D;
+      --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 28px rgba(0,0,0,0.45);
+      color-scheme: dark;
+    }
+  }
+  :root[data-theme="dark"] {
+    --bg: #0F1613;
+    --surface: #16201C;
+    --surface-2: #1B2621;
+    --surface-3: #223029;
+    --border: #2B3A33;
+    --border-strong: #3A4C43;
+    --ink: #E7EEEA;
+    --ink-dim: #A4B2AB;
+    --ink-faint: #6F7D76;
+    --accent: #4FC9AE;
+    --accent-ink: #072420;
+    --accent-soft: #163931;
+    --ok: #5FD38A;
+    --ok-soft: #173427;
+    --warn: #E3A94F;
+    --warn-soft: #3A2E17;
+    --gap: #8B9690;
+    --gap-soft: #1D2823;
+    --danger: #E98A77;
+    --danger-soft: #3A211D;
+    --shadow: 0 1px 2px rgba(0,0,0,0.3), 0 10px 28px rgba(0,0,0,0.45);
+    color-scheme: dark;
+  }
+
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: "IBM Plex Sans", -apple-system, "Segoe UI", sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    padding-inline: 20px;
+  }
+  .mono {
+    font-family: "IBM Plex Mono", ui-monospace, "SF Mono", monospace;
+    font-variant-numeric: tabular-nums;
+  }
+  h1, h2, h3 { text-wrap: balance; }
+  a { color: var(--accent); }
+
+  .shell { max-width: 980px; margin: 0 auto; padding-block: 32px 64px; display: flex; flex-direction: column; gap: 28px; }
+
+  /* ---------- Header ---------- */
+  .masthead {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    padding: 26px 28px;
+  }
+  .masthead-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 16px;
+    flex-wrap: wrap;
+  }
+  .doc-tag {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 11.5px;
+    letter-spacing: 0.06em;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 5px;
+    padding: 3px 8px;
+    display: inline-block;
+    margin-bottom: 10px;
+  }
+  .masthead h1 { font-size: 26px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  .masthead .subtitle { color: var(--ink-dim); margin: 0; max-width: 56ch; font-size: 14.5px; }
+  .masthead-meta {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12px;
+    color: var(--ink-faint);
+    text-align: right;
+    white-space: nowrap;
+    line-height: 1.7;
+  }
+
+  .stat-row {
+    margin-top: 22px;
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 12px;
+  }
+  @media (max-width: 640px) { .stat-row { grid-template-columns: 1fr; } }
+  .stat {
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 9px;
+    padding: 14px 16px;
+  }
+  .stat .num { font-family: "IBM Plex Mono", monospace; font-size: 28px; font-weight: 600; line-height: 1; }
+  .stat.ok .num { color: var(--ok); }
+  .stat.warn .num { color: var(--warn); }
+  .stat.fix .num { color: var(--accent); }
+  .stat .label { margin-top: 6px; font-size: 12.5px; color: var(--ink-dim); }
+
+  /* ---------- Sections ---------- */
+  section.block {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    box-shadow: var(--shadow);
+    overflow: hidden;
+  }
+  .block-head {
+    padding: 18px 24px 14px;
+    border-bottom: 1px solid var(--border);
+  }
+  .block-head h2 { font-size: 17px; margin: 0 0 4px; }
+  .block-head p { margin: 0; font-size: 13.5px; color: var(--ink-dim); max-width: 64ch; }
+  .block-body { padding: 6px 24px 18px; }
+
+  .intro-flow {
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 12.5px;
+    color: var(--ink-dim);
+    background: var(--surface-2);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 12px 16px;
+    margin: 14px 0 0;
+    overflow-x: auto;
+    white-space: pre;
+  }
+
+  ul.reqs { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 1px; }
+  ul.reqs li {
+    display: flex;
+    gap: 12px;
+    align-items: flex-start;
+    padding: 11px 4px;
+    border-top: 1px solid var(--border);
+  }
+  ul.reqs li:first-child { border-top: none; }
+  .chip {
+    flex-shrink: 0;
+    font-family: "IBM Plex Mono", monospace;
+    font-size: 10.5px;
+    font-weight: 600;
+    letter-spacing: 0.03em;
+    border-radius: 5px;
+    padding: 3px 7px;
+    white-space: nowrap;
+    margin-top: 1px;
+  }
+  .chip.ok { background: var(--ok-soft); color: var(--ok); }
+  .chip.warn { background: var(--warn-soft); color: var(--warn); }
+  .chip.gap { background: var(--gap-soft); color: var(--gap); }
+  .req-text { flex: 1; min-width: 0; }
+  .req-text .code { font-family: "IBM Plex Mono", monospace; font-size: 11.5px; color: var(--ink-faint); margin-right: 6px; }
+  .req-text .note { display: block; margin-top: 3px; font-size: 13px; color: var(--ink-dim); }
+
+  /* ---------- Bug cards ---------- */
+  .bug-grid { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; }
+  .bug-card {
+    border: 1px solid var(--border);
+    border-left: 3px solid var(--accent);
+    border-radius: 0 9px 9px 0;
+    padding: 14px 16px;
+    background: var(--surface-2);
+  }
+  .bug-card h3 { font-size: 14.5px; margin: 0 0 8px; display: flex; align-items: center; gap: 8px; }
+  .bug-card .where { font-family: "IBM Plex Mono", monospace; font-size: 11px; color: var(--ink-faint); font-weight: 400; }
+  .bug-rows { display: grid; grid-template-columns: auto 1fr; gap: 4px 10px; font-size: 13.5px; }
+  .bug-rows .k { color: var(--ink-faint); font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; padding-top: 2px; }
+  .bug-rows .v { color: var(--ink); }
+  .bug-rows .v.before { color: var(--danger); }
+  .bug-rows .v.after { color: var(--ok); }
+
+  /* ---------- Pending callout ---------- */
+  .callout {
+    display: flex;
+    gap: 12px;
+    padding: 16px 18px;
+    border-radius: 9px;
+    background: var(--warn-soft);
+    border: 1px solid transparent;
+  }
+  .callout .mark { font-family: "IBM Plex Mono", monospace; font-weight: 700; color: var(--warn); flex-shrink: 0; }
+  .callout p { margin: 0; font-size: 13.5px; color: var(--ink); }
+  .callout p + p { margin-top: 6px; }
+  .callout code { font-family: "IBM Plex Mono", monospace; font-size: 0.92em; background: var(--surface-3); border-radius: 4px; padding: 1px 5px; }
+
+  footer {
+    font-size: 12.5px;
+    color: var(--ink-faint);
+    text-align: center;
+    padding-top: 4px;
+  }
+  footer a { color: var(--ink-dim); }
+</style>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&display=swap">
+
+<div class="shell">
+
+  <div class="masthead">
+    <div class="masthead-top">
+      <div>
+        <span class="doc-tag">MiniERP ERS v1.1 &middot; Cap. 6.9</span>
+        <h1>¿Qué pedía la v1.1, y quedó funcionando?</h1>
+        <p class="subtitle">Delta de noviembre 2026 sobre el módulo de Inventario: ubicaciones unificadas (almacén/vehículo), flota, traslados en dos tramos, recepción parcial y trazabilidad del costo. Verificado contra el PDF del ERS y contra QA manual en vivo, no solo contra el plan.</p>
+      </div>
+      <div class="masthead-meta">
+        Auditado 2026-12-03<br>
+        Fases 1&ndash;7 &middot; developer
+      </div>
+    </div>
+
+    <div class="stat-row">
+      <div class="stat ok">
+        <div class="num">12 / 12</div>
+        <div class="label">Criterios de aceptación del ERS (6.9.18 / 6.9.22) verificados en vivo</div>
+      </div>
+      <div class="stat fix">
+        <div class="num">3</div>
+        <div class="label">Bugs reales encontrados y corregidos durante esta propia sesión de QA</div>
+      </div>
+      <div class="stat warn">
+        <div class="num">1</div>
+        <div class="label">Hallazgo de datos sin resolver &mdash; no es un bug de código (RN-INV-018)</div>
+      </div>
+    </div>
+  </div>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>El cambio de fondo: traslado en dos tramos</h2>
+      <p>Antes (hasta v1.0) un traslado movía el stock una sola vez, al recibir. El ERS v1.1 lo reemplaza por un modelo de dos tramos con una ubicación de tránsito por vehículo &mdash; 4 movimientos de Kardex por línea en vez de 1.</p>
+    </div>
+    <div class="block-body">
+      <div class="intro-flow">DRAFT &rarr; AUTHORIZED &rarr; IN_TRANSIT &rarr; PARTIALLY_RECEIVED &rarr; RECEIVED
+                                  &#9500;&#9472; WITH_DISCREPANCY (reportar / resolver)
+                                  &#9492;&#9472; CANCELLED (solo antes de despachar)
+
+Despachar:  origen OUT  &rarr;  vehículo IN
+Recibir:    vehículo OUT &rarr; destino IN</div>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>Criterios de aceptación &mdash; 6.9.18</h2>
+      <p>Los 11 puntos que el ERS fija como "listo" para el módulo de Inventario. Los que dependen de Ventas o Devoluciones salen marcados aparte: esos módulos todavía no existen en el sistema.</p>
+    </div>
+    <div class="block-body">
+      <ul class="reqs">
+        <li>
+          <span class="chip gap">HEREDADO</span>
+          <span class="req-text">Una recepción confirmada puede generar lotes con referencia a los detalles realmente recibidos.<span class="note">Sin cambios por la v1.1 &mdash; ya existía desde Compras/Inventario v1.0.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Un lote puede estar distribuido en varias ubicaciones sin perder la trazabilidad.<span class="note">Confirmado en Fase 2 (wrapper <code class="mono">InventoryLocation</code>) tras la migración a ubicaciones unificadas.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">El sistema permite consultar existencias por sucursal, almacén, ubicación, producto y lote.<span class="note">El Kardex general estaba roto &mdash; ver bug #2 abajo. Corregido y reverificado hoy mismo.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">El traslado registra cuatro movimientos cuando se despacha y recibe completamente: origen OUT, vehículo IN, vehículo OUT y destino IN.<span class="note">Confirmado línea por línea contra la base real: TRF-00003, 20 unidades, saldo 80/20/0 (origen/destino/vehículo).</span></span>
+        </li>
+        <li>
+          <span class="chip gap">FUERA DE ALCANCE</span>
+          <span class="req-text">Una venta entregada reduce únicamente las existencias de la sucursal que despacha.<span class="note">El módulo de Ventas todavía no está construido.</span></span>
+        </li>
+        <li>
+          <span class="chip gap">FUERA DE ALCANCE</span>
+          <span class="req-text">El sistema impide ventas que excedan las existencias disponibles de la sucursal.<span class="note">Depende del mismo módulo de Ventas, pendiente.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">El Kardex muestra los movimientos en orden cronológico y referencia el documento de origen.</span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">El costo promedio se calcula por empresa y producto, sin duplicar valor por traslados.<span class="note">Savila Gel: <code class="mono">reconciled: true</code> vía <code class="mono">GET /inventory/cost-averages</code>.</span></span>
+        </li>
+        <li>
+          <span class="chip gap">FUERA DE ALCANCE</span>
+          <span class="req-text">Las devoluciones incrementan el inventario solo después de la recepción y aceptación del producto.<span class="note">El módulo de Devoluciones todavía no está construido.</span></span>
+        </li>
+        <li>
+          <span class="chip gap">HEREDADO</span>
+          <span class="req-text">Las etiquetas muestran el código interno del producto, el lote y la fecha de recepción.<span class="note">Sin cambios por la v1.1.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Los movimientos confirmados se corrigen mediante reversión o ajuste, no se eliminan físicamente.<span class="note">Probado con "dar por perdida" sobre una discrepancia: genera un ajuste real, nunca borra el movimiento original.</span></span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>Criterios complementarios &mdash; 6.9.22 (lo específico de Traslados/Flota)</h2>
+    </div>
+    <div class="block-body">
+      <ul class="reqs">
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Cada vehículo dispone de una ubicación de inventario única y consultable.<span class="note">Detalle del vehículo &rarr; sección "Mercancía en tránsito".</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Las cantidades en tránsito son visibles por vehículo, lote y traslado, sin considerarse disponibles en destino.<span class="note">El filtro por almacén de destino no las incluye; solo aparecen filtrando por vehículo.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Una recepción parcial conserva las unidades pendientes en el vehículo y permite una recepción posterior.<span class="note">El modal de Recibir no mostraba el campo de cantidad &mdash; ver bug #3 abajo. Corregido y reverificado con 3 recepciones parciales reales.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Los movimientos de origen, vehículo y destino concilian con <code class="mono">inventory_location_details</code>.<span class="note">Contrastado dato por dato contra Mongo, no solo contra la UI.</span></span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Los traslados internos no alteran <code class="mono">inventory_cost_averages</code> ni duplican el valor global.</span>
+        </li>
+        <li>
+          <span class="chip ok">VERIFICADO</span>
+          <span class="req-text">Se registran usuarios, fechas, autorizaciones, despacho, recepción y discrepancias en la bitácora.</span>
+        </li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="block">
+    <div class="block-head">
+      <h2>Bugs reales encontrados y corregidos en esta sesión</h2>
+      <p>Ninguno estaba en el plan original de 6 fases. Los tres salieron de probar el flujo completo en el navegador, no de leer el código.</p>
+    </div>
+    <div class="block-body">
+      <div class="bug-grid">
+        <div class="bug-card">
+          <h3>1. El selector de ubicación origen nunca se quedaba marcado <span class="where">TransferFormModal.jsx</span></h3>
+          <div class="bug-rows">
+            <span class="k">Antes</span><span class="v before">Cada cambio reconstruía la línea entera &rarr; Solid remontaba la fila &rarr; la selección se perdía.</span>
+            <span class="k">Después</span><span class="v after">Estado migrado a un store de Solid: cada campo se actualiza sin recrear el objeto.</span>
+          </div>
+        </div>
+        <div class="bug-card">
+          <h3>2. El Kardex "sin filtro" solo mostraba una ubicación de toda la empresa <span class="where">MongoInventoryRepository.js</span></h3>
+          <div class="bug-rows">
+            <span class="k">Antes</span><span class="v before"><code class="mono">findOne({location:{$in:[...]}})</code> devolvía un solo <code class="mono">InventoryLocation</code> arbitrario en vez de filtrar por todos.</span>
+            <span class="k">Después</span><span class="v after">Nuevo resolutor en lote (<code class="mono">find</code> en vez de <code class="mono">findOne</code>); confirmado: 1 &rarr; 15 movimientos reales devueltos.</span>
+          </div>
+        </div>
+        <div class="bug-card">
+          <h3>3. Despachar/Recibir nunca mostraba la línea para ajustar cantidad <span class="where">TransferDispatchModal.jsx / TransferReceiveModal.jsx</span></h3>
+          <div class="bug-rows">
+            <span class="k">Antes</span><span class="v before">Ambos modales leían <code class="mono">details</code> de la fila de la lista, que nunca la trae (por diseño). El backend completaba en silencio con la cantidad total pendiente.</span>
+            <span class="k">Después</span><span class="v after">Cada modal pide el traslado completo por id antes de renderizar, igual que ya hacía el modal de Detalle.</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="callout">
+    <span class="mark">!</span>
+    <div>
+      <p><strong>Pendiente, no corregido &mdash; decisión de Denis:</strong> el producto <code>Mackbook</code> (<code>TEST-2026</code>, <code>qa-distribuciones</code>) rompe RN-INV-018 (saldo por ubicación, costo promedio y Kardex del lote deben conciliar). <code>inventory_cost_averages</code> dice 12 unidades, la suma real de ubicaciones dice 16.</p>
+      <p>Datos de prueba del 1 de noviembre, de la sesión de migración de Fase 2 &mdash; no es un bug de este código, que solo lee esas colecciones. Falta decidir si se limpia el lote de prueba o se deja documentado.</p>
+    </div>
+  </div>
+
+  <footer>
+    developer sigue por delante de main (fleet, ubicaciones unificadas, máquina de estados, RBAC, Kardex de tránsito, stepper de detalle) &mdash; listo para fusionar ahora que la Fase 7 de QA cerró limpia.
+  </footer>
+
+</div>
+</html>

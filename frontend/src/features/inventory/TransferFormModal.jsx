@@ -1,4 +1,4 @@
-import { createSignal, createResource, Show, For } from "solid-js";
+import { createSignal, createResource, createEffect, Show, For } from "solid-js";
 import { createStore, produce } from "solid-js/store";
 import { inventoryTransfersApi } from "../../services/inventoryTransfers.api";
 import { inventoryApi } from "../../services/inventory.api";
@@ -129,9 +129,24 @@ function TransferFormModal(props) {
   const [destinationLocations] = createResource(destinationWarehouse, (w) =>
     w ? locationsApi.getAll({ warehouse: w, type: "storage", isActive: true, limit: 1000 }) : null,
   );
-  // Solo lotes que ya tienen algo ubicado en algún lado pueden trasladarse.
-  const [lots] = createResource(() => inventoryApi.getLots({ limit: 1000 }));
+  // Solo lotes que ya tienen existencias de verdad en el almacén de origen
+  // elegido — antes listaba cualquier lote ubicado en cualquier almacén de
+  // la empresa, y recién avisaba que no aplicaba al llegar a "Ubicación
+  // origen" (fix/transfer-lot-filter-by-origin-warehouse).
+  const [lots] = createResource(sourceWarehouse, (w) => (w ? inventoryApi.getLots({ warehouse: w, limit: 1000 }) : null));
   const placeableLots = () => (lots()?.data || []).filter((l) => ["placed", "partially_placed"].includes(l.status));
+
+  // Si cambia el almacén de origen, el lote elegido antes puede ya no
+  // aplicar — se limpia junto con su ubicación de origen.
+  createEffect(() => {
+    sourceWarehouse();
+    setLines(produce((arr) => {
+      arr.forEach((l) => {
+        l.inventoryLot = "";
+        l.sourceLocation = "";
+      });
+    }));
+  });
 
   const addLine = () => {
     setLines(produce((arr) => arr.push({ inventoryLot: "", sourceLocation: "", destinationLocation: "", quantityRequested: "" })));

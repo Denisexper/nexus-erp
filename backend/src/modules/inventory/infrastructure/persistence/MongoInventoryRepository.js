@@ -9,6 +9,7 @@ import { InventoryMovementModel } from './inventoryMovementMongooseModel.js';
 import { InventoryCostAverageModel } from './inventoryCostAverageMongooseModel.js';
 import { InventoryLocationModel } from '#modules/locations/infrastructure/persistence/inventoryLocationMongooseModel.js';
 import { VehicleLocationModel } from '#modules/locations/infrastructure/persistence/vehicleLocationMongooseModel.js';
+import { LocationModel } from '#modules/locations/infrastructure/persistence/locationMongooseModel.js';
 
 const round2 = (n) => Math.round((Number(n) + Number.EPSILON) * 100) / 100;
 
@@ -154,11 +155,25 @@ async function findLotDetailsForInventoryLocation(inventoryLocationId) {
 }
 
 export class MongoInventoryRepository extends InventoryRepository {
-    async findLots({ company, status, product, page = 1, limit = 10 } = {}) {
+    async findLots({ company, status, product, warehouse, page = 1, limit = 10 } = {}) {
         const filter = {};
         if (company) filter.company = company;
         if (status) filter.status = status;
         if (product) filter.product = product;
+
+        // Para el formulario de traslados: solo lotes que de verdad tienen
+        // existencias (quantity > 0) en alguna ubicación de ESE almacén, en
+        // vez de listar todos los lotes ubicados en cualquier parte de la
+        // empresa.
+        if (warehouse) {
+            const locationIds = await LocationModel.find({ warehouse }).select('_id');
+            const inventoryLocationIds = await InventoryLocationModel.find({ location: { $in: locationIds.map((d) => d._id) } }).select('_id');
+            const lotIdsWithStock = await InventoryLocationDetailModel.distinct('inventoryLot', {
+                inventoryLocation: { $in: inventoryLocationIds.map((d) => d._id) },
+                quantity: { $gt: 0 },
+            });
+            filter._id = { $in: lotIdsWithStock };
+        }
 
         const skip = (page - 1) * limit;
 
